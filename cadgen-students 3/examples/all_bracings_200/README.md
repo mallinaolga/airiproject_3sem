@@ -1,9 +1,16 @@
-﻿# AIRI: 200 CADGen inputs
+﻿# AIRI — 200 моделей
 
-One attempt per source, eight-type geometry-only restoration. Hard worker timeout: 600 seconds; process tree is terminated on timeout. Each model has a checkpoint; manifest and reports/results.json are updated after each result. STEP/STL remain under models/model_NNN/attempt_NNN/. Logs are in logs/.
+Обработаны 200 исходников: 103 geometry_verified, 86 rejected, 9 timeout, 2 error.
+Сразу открывайте model_001/ … model_200/. Статус, число деталей/соединений и причины отказа перечислены в summary.csv. Пустые числовые поля означают, что соответствующий этап не завершён или итоговое значение отсутствует.
 
-Resume from the project directory:
+model_NNN/ — исходная геометрия, детали декомпозиции, metadata.json, decomposition_report.json, assembly_report.json и checkpoint.json, если они существуют.
+model_NNN/assembly/ — исходные файлы восстановленной сборки: assembly.step, assembly.stl, exploded.step, детали, метаданные и разнесённые виды.
+model_NNN/joint_diagnostics/ — диагностика, исходный manifest попытки, журналы и дополнительные версии исходников. Неуспешные модели не имеют фиктивной геометрии.
 
-powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory 'cadgen-students 3' -FilePath 'cadgen-students 3/.venv-cad/Scripts/python.exe' -ArgumentList 'run_bracings_200.py'"
+reports/file_mapping.csv сопоставляет каждый исходный файл с новым расположением и содержит SHA-256. reports/reorganization_verification.json содержит результаты проверки переноса.
+Большой manifest.json оставлен без изменений как исторический архив. Он не нужен для просмотра моделей; вместо него используйте summary.csv. Никакие файлы не добавлялись в Git.
 
-No global assembly trajectory or physical strength is verified. Previous manual experiment is preserved: it lacks a supervisor manifest and reliable process/time checkpoints.
+Резервная копия исходной структуры: C:\Users\Azat\AIRI_backups\all_bracings_200_before_flatten_20261115_01
+
+STEP/STL не пересоздавались; сохранены имена, байты и все исходные отчёты. Если присутствует только geometric_partition.stl, это исходное имя совмещённого результата декомпозиции; оно не переименовано.
+Локальная геометрическая проверка не доказывает физическую прочность или существование глобальной последовательности установки.
