@@ -1,0 +1,158 @@
+{
+  "generator": "CADFactory",
+  "config": null,
+  "world_size": 225.6232910938956,
+  "requested_operations": 8,
+  "actual_operations": 2,
+  "cad": {
+    "type": "CAD",
+    "planes": [
+      {
+        "axis": 0,
+        "origin": -113
+      }
+    ],
+    "face_planes": [],
+    "cs": [
+      {
+        "type": "TwoExtrudes",
+        "op": {
+          "type": "TwoExtrudes",
+          "first": {
+            "type": "Extrude",
+            "sketch": {
+              "type": "Sketch",
+              "wires": [
+                {
+                  "type": "circle",
+                  "outer": true,
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radius": 16
+                }
+              ],
+              "array_pattern_sketch": null,
+              "array_pattern_n": null,
+              "array_pattern_radius": null,
+              "array_pattern_dx": null,
+              "array_pattern_dy": null,
+              "array_pattern_nx": null,
+              "array_pattern_ny": null,
+              "array_pattern_type": null,
+              "array_pattern_mode": null,
+              "array_pattern_start_angle": null,
+              "array_pattern_span": null,
+              "corner_fillet": null,
+              "corner_chamfer": null,
+              "point": [
+                -34,
+                -32
+              ]
+            },
+            "extent": 226,
+            "point_on_surface": true
+          },
+          "second": {
+            "type": "Extrude",
+            "sketch": {
+              "type": "Sketch",
+              "wires": [
+                {
+                  "type": "circle",
+                  "outer": true,
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radius": 24
+                }
+              ],
+              "array_pattern_sketch": null,
+              "array_pattern_n": null,
+              "array_pattern_radius": null,
+              "array_pattern_dx": null,
+              "array_pattern_dy": null,
+              "array_pattern_nx": null,
+              "array_pattern_ny": null,
+              "array_pattern_type": null,
+              "array_pattern_mode": null,
+              "array_pattern_start_angle": null,
+              "array_pattern_span": null,
+              "corner_fillet": null,
+              "corner_chamfer": null,
+              "point": [
+                -51,
+                -48
+              ]
+            },
+            "extent": 25,
+            "point_on_surface": false
+          },
+          "second_center": [
+            0,
+            0
+          ],
+          "second_normal_offset": 142
+        },
+        "plane": 0,
+        "plane_axes": null
+      },
+      {
+        "type": "Extrude",
+        "op": {
+          "type": "Extrude",
+          "sketch": {
+            "type": "Sketch",
+            "wires": [
+              {
+                "type": "circle",
+                "outer": true,
+                "center": [
+                  0,
+                  0
+                ],
+                "radius": 1
+              }
+            ],
+            "array_pattern_sketch": null,
+            "array_pattern_n": null,
+            "array_pattern_radius": null,
+            "array_pattern_dx": null,
+            "array_pattern_dy": null,
+            "array_pattern_nx": null,
+            "array_pattern_ny": null,
+            "array_pattern_type": null,
+            "array_pattern_mode": null,
+            "array_pattern_start_angle": null,
+            "array_pattern_span": null,
+            "corner_fillet": null,
+            "corner_chamfer": null,
+            "point": [
+              0,
+              0
+            ]
+          },
+          "extent": -3,
+          "point_on_surface": true
+        },
+        "plane": {
+          "type": "AxisWorkplane",
+          "point": [
+            75,
+            -16,
+            0
+          ],
+          "normal": "Y",
+          "xDir": "Z"
+        },
+        "plane_axes": null
+      }
+    ],
+    "world_size": 225.6232910938956,
+    "max_string_length": 12000,
+    "use_literals": true
+  },
+  "complexity": "decomposition"
+}

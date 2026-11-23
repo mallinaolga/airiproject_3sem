@@ -1,6 +1,8 @@
 """Try existing joint builders on a completed, immutable geometric partition."""
 
 from itertools import combinations
+from copy import deepcopy
+import random
 
 import numpy as np
 
@@ -8,7 +10,7 @@ from .assembly_geometry import GeometryRejected, Split, contact_patch, frame
 from .assembly_validation import overlap_volume, transform_part
 
 
-def assemble_partition(state, seed, geometry, settings, connection="auto", profile="auto", *, edge_callback=None, joint_search=None, contact_function=None, incremental_validation=False, check_sequence=True, preferred_types=()):
+def assemble_partition(state, seed, geometry, settings, connection="auto", profile="auto", *, edge_callback=None, joint_search=None, contact_function=None, incremental_validation=False, check_sequence=True, preferred_types=(), variant=0):
     from .assembly_planning import assembly_graph, validate_partition
     from .joint_design import materialize, propose_joints
 
@@ -41,9 +43,10 @@ def assemble_partition(state, seed, geometry, settings, connection="auto", profi
                               local(state.raw[b]),r,origin,dict(final_geometric_neighbours=True))
                 if not check_sequence and connection in ("auto", "all"):
                     options = propose_joints(split,(b,a),f"e{len(trials)+1}",seed,geometry,"all",profile,
-                                             preferred_types=preferred_types)
+                                             preferred_types=preferred_types, variant=variant)
                 else:
-                    options = propose_joints(split,(b,a),f"e{len(trials)+1}",seed,geometry,connection,profile)
+                    options = propose_joints(split,(b,a),f"e{len(trials)+1}",seed,geometry,connection,profile,
+                                             variant=variant)
             entry.update(status="options_found",options=len(options),
                          joint_types=sorted(set(o.parameters["type"] for o in options)),
                          adaptive_search=options[0].selection.get("adaptive_search"),
@@ -72,6 +75,9 @@ def assemble_partition(state, seed, geometry, settings, connection="auto", profi
                               unreachable_components=sorted(set(identifiers)-reached))
         return state
 
+    if variant:
+        rng = random.Random(f"assembly-order:{seed}:{variant}")
+        rng.shuffle(edges)
     visited, limited, failures = 0, False, []
     seen_joint_sets=set();rejected_joint_sets=set();compatibility={}
     def compatible(first,second):
@@ -165,4 +171,41 @@ def assemble_partition(state, seed, geometry, settings, connection="auto", profi
         state.assembly.update(status="geometry_verified", verification_scope="restored_geometry_only",
                               assembly_sequence_checked=False, assembly_sequence_status="not_requested")
     assert tuple(state.raw)==identifiers
+    return state
+
+
+def assemble_partition_with_retries(state, seed, geometry, settings, connection="auto", profile="auto",
+                                    *, joint_attempts=5, check_sequence=False, preferred_types=(),
+                                    attempt_callback=None):
+    """Retry joint design on the SAME raw partition; stop at first validated result.
+
+    Attempt zero preserves the previous design policy. Later attempts change
+    feature placement/size and graph traversal, without relaxing validation.
+    Full reports can be persisted by the callback; the final report keeps a summary.
+    """
+    if isinstance(joint_attempts, bool) or not isinstance(joint_attempts, int) or joint_attempts < 1:
+        raise ValueError("joint_attempts must be a positive integer")
+    if len(state.raw) < 2:
+        state.joints, state.sequence = [], []
+        state.assembly = dict(status="failed", success=False, partition_modified=False,
+            reason="Source has only one geometric constituent", joint_attempts=[],
+            joint_attempts_used=0, max_joint_attempts=joint_attempts)
+        return state
+    baseline_checks = deepcopy(state.checks)
+    attempts = []
+    for index in range(joint_attempts):
+        trial_seed = seed if index == 0 else random.Random(f"joint-retry:{seed}:{index}").randrange(2**63)
+        state.checks = deepcopy(baseline_checks)
+        assemble_partition(state, trial_seed, geometry, settings, connection, profile,
+                           check_sequence=check_sequence, preferred_types=preferred_types, variant=index)
+        summary = dict(attempt=index+1, seed=trial_seed, variant=index,
+                       status=state.assembly["status"], success=state.assembly["success"],
+                       reason=state.assembly.get("reason"), search_states=state.assembly.get("search_states", 0))
+        attempts.append(summary)
+        state.assembly.update(joint_attempts=list(attempts), joint_attempts_used=len(attempts),
+                              max_joint_attempts=joint_attempts, partition_modified=False)
+        if attempt_callback:
+            attempt_callback(index+1, state.assembly)
+        if state.assembly["success"]:
+            break
     return state

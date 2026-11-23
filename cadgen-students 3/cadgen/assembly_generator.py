@@ -271,6 +271,8 @@ def main():
     parser.add_argument("--seed", type=int)
     parser.add_argument("--output", type=Path, help="New directory; existing results are never overwritten")
     parser.add_argument("--max-attempts", type=int, default=8, help="Source attempts per requested assembly")
+    parser.add_argument("--joint-attempts", type=int, default=None,
+                        help="Auto mode: joint redesign attempts on each fixed partition (default: 5)")
     parser.add_argument("--plane-attempts", type=int, default=9)
     parser.add_argument("--feature-attempts", type=int, default=8)
     parser.add_argument("--clearance", type=float, default=0.2, help="Normal groove / radial hole clearance, 0 <= c < 1 mm")
@@ -301,6 +303,8 @@ def main():
         args.profile=args.profile or ("auto" if args.decomposition=="auto" else "rectangular")
         if args.count < 1 or args.max_attempts < 1:
             raise ValueError("count and max-attempts must be positive")
+        if args.joint_attempts is not None and (args.joint_attempts < 1 or args.decomposition != "auto"):
+            raise ValueError("joint-attempts must be positive and requires --decomposition auto")
         if args.cad_config and (not args.cad_config.is_file() or args.source != "cadgen"):
             raise ValueError("cad-config must be an existing file and requires source=cadgen")
         output = args.output or Path("generations/assemblies")/(
@@ -318,7 +322,7 @@ def main():
                 max_sequence_states=args.max_sequence_states)
             manifest=generate_auto_batch(output,args.count,args.connection,args.seed,args.profile,
                 args.source,args.cad_config,args.max_attempts,settings,automatic,args.examples,
-                check_sequence=args.check_sequence)
+                check_sequence=args.check_sequence, joint_attempts=args.joint_attempts or 5)
         else:
             if args.examples or args.connection in ("auto","combined") or args.profile=="auto":
                 raise ValueError("auto/combined profiles and examples require --decomposition auto")

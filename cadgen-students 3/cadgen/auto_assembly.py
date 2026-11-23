@@ -16,7 +16,7 @@ import trimesh
 from .assembly_geometry import AssemblySettings, GeometryRejected, difference_volume
 from .assembly_source import generate_source, decomposition_history
 from .decomposition import DecompositionSettings, decompose_geometry
-from .decomposition_assembly import assemble_partition
+from .decomposition_assembly import assemble_partition_with_retries
 from .decomposition_export import export_geometry
 from .joint_design import materialize
 
@@ -170,6 +170,9 @@ def export_auto(state,seed,parameters,program,target,geometry,settings,request):
                 raise GeometryRejected(f"Invalid separated STEP view: {filename}")
         metadata["checks"].update(step_roundtrip_separate_solids=len(parts),step_placements_verified=True,
                                   all_stl_readable=True,exploded_layout_disjoint=True)
+        from .assembly_trajectories import export_trajectories
+        metadata["trajectories"] = export_trajectories(
+            state, parts, names, target.parent/"trajectories", geometry, settings.max_sequence_states)
         metadata.update(status="success",success=True)
         save_json(target/"metadata.json",metadata)
         return metadata
@@ -216,11 +219,13 @@ def export_examples(output,manifest,target):
 
 def generate_auto_batch(output,count=1,connection="auto",seed=None,profile="auto",source="cadgen",config=None,
                         max_attempts=8,geometry=None,settings=None,examples=None, *, check_sequence=False,
-                        preferred_types=()):
+                        preferred_types=(), joint_attempts=5):
     from .assembly_generator import save_json
     geometry=geometry or AssemblySettings();settings=settings or DecompositionSettings()
     geometry.validate();settings.validate()
     if count<1 or max_attempts<1:raise ValueError("count and max_attempts must be positive")
+    if isinstance(joint_attempts, bool) or not isinstance(joint_attempts, int) or joint_attempts < 1:
+        raise ValueError("joint_attempts must be a positive integer")
     if connection not in ("auto","all","mortise_tenon","dovetail","groove","bolted","combined","pinned","tongue_groove_stop","bayonet","threaded","snap_fit"):raise ValueError("Unknown automatic connection mode")
     if profile=="random":raise ValueError("Use --profile auto for geometric profile selection in automatic mode")
     if examples and source!="cadgen":raise ValueError("Demonstration examples require real CADGen sources")
@@ -230,6 +235,7 @@ def generate_auto_batch(output,count=1,connection="auto",seed=None,profile="auto
     manifest=dict(schema_version=2,decomposition="auto",seed=seed,requested_count=count,successful_count=0,
         connection=connection,profile=profile,source=source,settings=asdict(geometry),
         decomposition_settings=asdict(settings),max_attempts_per_assembly=max_attempts,
+        max_joint_attempts=joint_attempts,
         assemblies=[],failures=[],status="running", check_sequence=check_sequence,
         preferred_types=list(preferred_types))
     originals=[];start=time.monotonic()
@@ -259,8 +265,16 @@ def generate_auto_batch(output,count=1,connection="auto",seed=None,profile="auto
                 stage="geometry_export"
                 export_geometry(state,output/geometry_folder,settings,parameters,program)
                 stage="assembly"
-                assemble_partition(state,item_seed,geometry,settings,connection,profile,
-                                   check_sequence=check_sequence,preferred_types=preferred_types)
+                (output/folder/"joint_attempts").mkdir()
+                def save_joint_attempt(number, report):
+                    save_json(output/folder/"joint_attempts"/f"attempt_{number:02d}.json", report)
+                    save_json(output/folder/"assembly_report.json", report)
+                    print(f"Slot {slot+1}/{count}: joint attempt {number}/{joint_attempts}: "
+                          f"{report['status']}", flush=True)
+
+                assemble_partition_with_retries(state,item_seed,geometry,settings,connection,profile,
+                    check_sequence=check_sequence,preferred_types=preferred_types,
+                    joint_attempts=joint_attempts,attempt_callback=save_joint_attempt)
                 save_json(output/folder/"assembly_report.json",state.assembly)
                 if len(state.raw)<2 or not state.assembly["success"]:
                     raise GeometryRejected(state.assembly.get("reason","Source has only one geometric constituent"))
@@ -272,6 +286,7 @@ def generate_auto_batch(output,count=1,connection="auto",seed=None,profile="auto
                     main_components=len(state.raw),cuts=len(state.cuts),
                     connection_types=dict(Counter(j.parameters.get("joint_type",j.parameters["type"]) for j in state.joints)),
                     joint_count=len(state.joints), geometry_verified=True,
+                    joint_attempts_used=state.assembly["joint_attempts_used"],
                     assembly_sequence_checked=state.checks["assembly_sequence_checked"],
                     decomposition_complete_within_search=state.checks["decomposition_complete_within_search"]))
                 originals.append(original)

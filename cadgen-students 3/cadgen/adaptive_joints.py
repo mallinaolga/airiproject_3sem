@@ -139,7 +139,7 @@ def configurations(split, owners):
                     angle_radians=angle,normal_world=candidate.rotation[:,2].tolist())
 
 
-def propose_adaptive_joints(split, owners, name, seed, geometry, connection="auto", profile="auto", excluded=()):
+def propose_adaptive_joints(split, owners, name, seed, geometry, connection="auto", profile="auto", excluded=(), *, variant=0):
     from .joint_design import make_joint
 
     geometry.validate()
@@ -150,6 +150,8 @@ def propose_adaptive_joints(split, owners, name, seed, geometry, connection="aut
     report=dict(adaptive=True,design_limit=MAX_DESIGNS,groove_design_limit=GROOVE_DESIGNS,option_limit=MAX_OPTIONS,
                 designs_tried=0,exhaustive=False,rejected_designs=[],rejection_counts={},
                 evaluated_profiles=[],valid_designs=0,technical_limit_reached=False)
+    report["variant"] = variant
+    rng = random.Random(f"adaptive-variant:{seed}:{name}:{variant}")
     failures=Counter();options=[]
     configs=[]
     for local,roles,face,description in configurations(split,owners):
@@ -165,9 +167,20 @@ def propose_adaptive_joints(split, owners, name, seed, geometry, connection="aut
                 continue
             placements.append((center,radius,lower_depth,upper_depth))
         configs.append((local,roles,description,placements))
+    if variant:
+        rng.shuffle(configs)
+        for _, _, _, placements in configs:
+            rng.shuffle(placements)
     report["interface_configurations"]=len(configs)
     preferences=list(PROFILE_TYPES)
     profiles=[profile] if profile!="auto" else preferences
+    if variant:
+        rng.shuffle(profiles)
+
+    def scales():
+        # Continuous variation generates new dimensions, not just a new ordering
+        # of identical candidates. Keep the existing small fallbacks available.
+        return (rng.uniform(.25, 1.), .5, .2, .08) if variant else (1., .5, .2, .08)
 
     def record(error,design):
         reason=f"{type(error).__name__}: {error}"
@@ -197,7 +210,7 @@ def propose_adaptive_joints(split, owners, name, seed, geometry, connection="aut
                 found=False
                 # Shrink features without shrinking the surrounding components.
                 for center_index,(center,radius,depth,anchor_depth) in enumerate(placements):
-                    for factor in (1.,.5,.2,.08):
+                    for factor in scales():
                         if (report["designs_tried"]>=GROOVE_DESIGNS or
                                 report["designs_tried"]-profile_start>=profile_quota):
                             break
@@ -231,7 +244,7 @@ def propose_adaptive_joints(split, owners, name, seed, geometry, connection="aut
         for local,roles,description,placements in configs:
             for center,radius,depth,anchor_depth in placements:
                 found=False
-                for factor in (1.,.5,.2,.08):
+                for factor in scales():
                     if report["designs_tried"]>=MAX_DESIGNS:
                         break
                     diameter=min(radius*.7,min(depth,anchor_depth)*.8)*factor

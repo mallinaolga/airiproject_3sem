@@ -46,10 +46,11 @@ def test_mixed_multi_body_does_not_invoke_sequence(restored, monkeypatch):
     assert checks["geometry_verified"] and sequence == []
 
 
-def test_eight_types_are_real_feasible_options():
+@pytest.mark.parametrize("variant", [0, 1])
+def test_eight_types_are_real_feasible_options(variant):
     geometry = AssemblySettings(path_steps=4)
     split = split_model(cq.Workplane("XY").box(60,60,50).val(), [0,0,0], [0,0,1], geometry)
-    options = propose_all_connections(split, ("a","b"), "j", 42, geometry)
+    options = propose_all_connections(split, ("a","b"), "j", 42, geometry, variant=variant)
     assert set(JOINT_TYPES) == {j.parameters["joint_type"] for j in options}
     for j in options:
         assert j.parameters["local_geometry_checks"]["valid_single_solid_components"]
@@ -67,6 +68,9 @@ def test_export_geometry_status_and_roundtrip(restored, tmp_path):
     assert meta["assembly_sequence_status"] == "not_requested"
     assert not meta["assembly_sequence"]
     assert meta["checks"]["step_roundtrip_separate_solids"] == len(state.raw)
+    assert meta["trajectories"]["export_complete"]
+    assert meta["trajectories"]["status"] == "schematic_unverified"
+    assert (tmp_path/"trajectories"/"trajectories.json").is_file()
 
 
 def test_final_collision_still_rejected(restored):

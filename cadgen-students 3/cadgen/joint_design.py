@@ -148,14 +148,15 @@ def bolt_group(split, centers, seed, geometry, desired, excluded=()):
         requested_geometric_bolt_count=desired,feasible_columns=len(accepted),threaded=False),paths)
 
 
-def propose_joints(split, owners, name, seed, geometry, connection="auto", profile="auto", excluded=(), *, adaptive=True, preferred_types=()):
+def propose_joints(split, owners, name, seed, geometry, connection="auto", profile="auto", excluded=(), *, adaptive=True, preferred_types=(), variant=0):
     if connection == "all":
         from .assembly_connections import propose_all_connections
         return propose_all_connections(split, owners, name, seed, geometry,
-                                       preferred_types=preferred_types, excluded=excluded)
+                                       preferred_types=preferred_types, excluded=excluded, variant=variant)
     if connection in ("mortise_tenon", "dovetail"):
         profile = "rectangular" if connection == "mortise_tenon" else "dovetail"
-        return propose_joints(split, owners, name, seed, geometry, "groove", profile, excluded, adaptive=adaptive)
+        return propose_joints(split, owners, name, seed, geometry, "groove", profile, excluded,
+                              adaptive=adaptive, variant=variant)
     if connection == "snap_fit":
         from .snap_fit import build_snap_fit
         result = build_snap_fit(split, geometry)
@@ -193,7 +194,8 @@ def propose_joints(split, owners, name, seed, geometry, connection="auto", profi
         return [joint]
     if adaptive and connection!="combined":
         from .adaptive_joints import propose_adaptive_joints
-        return propose_adaptive_joints(split,owners,name,seed,geometry,connection,profile,excluded)
+        return propose_adaptive_joints(split,owners,name,seed,geometry,connection,profile,excluded,
+                                       variant=variant)
     return legacy_joints(split,owners,name,seed,geometry,connection,profile,excluded)
 
 
