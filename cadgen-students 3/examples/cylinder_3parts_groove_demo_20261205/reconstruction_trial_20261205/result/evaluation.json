@@ -1,0 +1,100 @@
+{
+  "installed_parts": 3,
+  "expected_parts": 3,
+  "all_valid": true,
+  "intersections": [
+    {
+      "first": "part_000",
+      "second": "part_002",
+      "volume": 0.0
+    },
+    {
+      "first": "part_000",
+      "second": "part_001",
+      "volume": 0.0
+    },
+    {
+      "first": "part_002",
+      "second": "part_001",
+      "volume": 0.0
+    }
+  ],
+  "collision_free": true,
+  "installation_path_checked": true,
+  "continuous_path_proven": false,
+  "physical_strength_checked": false,
+  "connection_checks": [
+    {
+      "fixed": "part_000",
+      "moving": "part_002",
+      "type": "plane",
+      "valid": true,
+      "coverage": 1.0000000000000002,
+      "smaller_face_coverage": 1.0000000000000007,
+      "coverage_measure": "congruent_face"
+    },
+    {
+      "fixed": "part_002",
+      "moving": "part_001",
+      "type": "plane",
+      "valid": true,
+      "coverage": 0.9919699035172657,
+      "smaller_face_coverage": 0.9999999999999998,
+      "coverage_measure": "smaller_face"
+    }
+  ],
+  "connections_valid": true,
+  "reference_used_by_search": false,
+  "symmetric_difference_volume": 199580.57257384103,
+  "matches_reference": false,
+  "registration_complete": true,
+  "global_alignment": {
+    "rotation": [
+      [
+        0.5429760963535228,
+        -0.8256171706771743,
+        0.1534054962239209
+      ],
+      [
+        0.33289988174984375,
+        0.3793414666926112,
+        0.8632946891869766
+      ],
+      [
+        -0.7709439846834722,
+        -0.417679708784753,
+        0.4808212072588459
+      ]
+    ],
+    "translation": [
+      -25.96019478732448,
+      -151.30606130811202,
+      101.4615483113712
+    ]
+  },
+  "component_difference_volumes": [
+    0.0,
+    99579.98546371219,
+    100000.58711014199
+  ],
+  "component_assignment": [
+    {
+      "reconstructed": "part_000",
+      "reference": "part_000"
+    },
+    {
+      "reconstructed": "part_002",
+      "reference": "part_002"
+    },
+    {
+      "reconstructed": "part_001",
+      "reference": "part_001"
+    }
+  ],
+  "registration_termination": "finite_candidates_exhausted",
+  "registrations_tested": 2,
+  "interpretation": "reference_not_matched_within_registration_search",
+  "alternatives": [],
+  "any_retained_alternative_matches": false,
+  "selected_solution_unchanged_by_evaluation": true
+}

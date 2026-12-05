@@ -408,19 +408,46 @@ def sampled_path(moving, stationary, directions, settings):
     travel = 1.2*(fixed.BoundingBox().DiagonalLength+moving.BoundingBox().DiagonalLength)
     distances = sorted(set(np.linspace(0, travel, settings.path_steps+1).tolist())
                        | {travel*f for f in (0.0001, 0.001, 0.005, 0.01, 0.02, 0.05)}, reverse=True)
+    # Keep exact B-rep checks, but skip a Boolean when axis-aligned bounds prove
+    # that the translated moving part cannot touch a stationary component.
+    fixed_boxes=[]
+    for shape in stationary:
+        box=shape.BoundingBox()
+        fixed_boxes.append((box.xmin,box.ymin,box.zmin,box.xmax,box.ymax,box.zmax))
+    moving_box=moving.BoundingBox()
+    moving_bounds=(moving_box.xmin,moving_box.ymin,moving_box.zmin,
+                   moving_box.xmax,moving_box.ymax,moving_box.zmax)
+    fixed_box=fixed.BoundingBox()
+    fixed_bounds=(fixed_box.xmin,fixed_box.ymin,fixed_box.zmin,
+                  fixed_box.xmax,fixed_box.ymax,fixed_box.zmax)
+    def shifted(bounds, delta):
+        return (bounds[0]+delta[0],bounds[1]+delta[1],bounds[2]+delta[2],
+                bounds[3]+delta[0],bounds[4]+delta[1],bounds[5]+delta[2])
+    def separated(a,b,tolerance=1e-7):
+        return any(a[i+3] < b[i]-tolerance or b[i+3] < a[i]-tolerance
+                   for i in range(3))
     trials = []
     for direction in directions:
         vector = np.asarray(direction, dtype=float)
         vector /= np.linalg.norm(vector)
-        start = moving.translate(tuple(vector*travel))
-        if fixed.distance(start) <= 1e-6:
+        start_delta=vector*travel
+        start = moving.translate(tuple(start_delta))
+        if not separated(fixed_bounds,shifted(moving_bounds,start_delta),1e-6) and fixed.distance(start) <= 1e-6:
             trials.append(dict(direction=vector.tolist(), reason="start_not_separated"))
             continue
         collision = None
         for distance in distances:
-            volume = overlap_volume(fixed, moving.translate(tuple(vector*distance)))
-            if volume > settings.volume_tolerance:
-                collision = dict(distance=distance, intersection_volume=volume)
+            delta=vector*distance
+            moved=moving.translate(tuple(delta))
+            moved_bounds=shifted(moving_bounds,delta)
+            for shape,box in zip(stationary,fixed_boxes):
+                if separated(box,moved_bounds):
+                    continue
+                volume=overlap_volume(shape,moved)
+                if volume > settings.volume_tolerance:
+                    collision=dict(distance=distance,intersection_volume=volume)
+                    break
+            if collision is not None:
                 break
         if collision is None:
             return dict(status="sampled_clear", withdrawal_direction_in_cut_frame=vector.tolist(),

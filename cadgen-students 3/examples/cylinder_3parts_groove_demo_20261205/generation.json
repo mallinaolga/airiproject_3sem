@@ -1,0 +1,171 @@
+{
+  "status": "generated",
+  "source": {
+    "shape": "cylinder",
+    "radius": 20.0,
+    "length": 120.0,
+    "axis": "Z",
+    "units": "mm"
+  },
+  "decomposition": {
+    "method": "two explicit transverse cuts",
+    "part_count": 3,
+    "part_length": 40.0,
+    "interfaces": [
+      40.0,
+      80.0
+    ]
+  },
+  "joint_generation": {
+    "builder": "cadgen.assembly_geometry.build_groove",
+    "profile": "rectangular",
+    "clearance": 0.2,
+    "reconstruction_search_run": false
+  },
+  "settings": {
+    "clearance": 0.2,
+    "min_wall": 1.0,
+    "volume_tolerance": 1e-05,
+    "min_part_fraction": 0.15,
+    "plane_attempts": 9,
+    "feature_attempts": 16,
+    "path_steps": 12
+  },
+  "joints": [
+    {
+      "index": 1,
+      "lower_part": "part_1",
+      "upper_part": "part_2",
+      "interface_z": 40.0,
+      "parameters": {
+        "type": "groove",
+        "profile": {
+          "kind": "rectangular",
+          "opening_width": 11.493794373797083,
+          "depth": 3.360191072867327,
+          "bottom_width": null,
+          "neck_depth": null,
+          "radius": null
+        },
+        "center_in_cut_frame": [
+          0.0,
+          0.0,
+          0
+        ],
+        "tool_length": 10.833718104963959,
+        "central_engagement_length": 10.833718104963959,
+        "clearance": 0.2,
+        "clearance_meaning": "normal_offset_of_profile",
+        "measured_profile_surface_gaps": [
+          0.20000000000000018,
+          0.19999999999999973,
+          0.20000000000000018
+        ],
+        "axial_end_clearance": 0.2,
+        "round_radial_clearance": null,
+        "round_diametral_clearance": null,
+        "open_ends": "closed_pocket",
+        "insertion": "normal_to_split",
+        "transferred_volume": 418.4127672535495,
+        "profile_containment_checked": true,
+        "material_check": "central envelope and anchor containment; valid single-solid outputs",
+        "global_minimum_wall_certified": false,
+        "adaptive": false,
+        "local_material_margin": 1.0,
+        "volume_tolerance_used": 1e-05,
+        "joint_type": "mortise_tenon",
+        "socket": "blind",
+        "tenon_depth": 3.360191072867327,
+        "socket_depth": 3.5601910728673274,
+        "bottom_clearance": 0.20000000000000018,
+        "socket_length": 11.233718104963959,
+        "socket_width": 11.893794373797084,
+        "insertion_direction_in_cut_frame": [
+          0,
+          0,
+          -1
+        ],
+        "insertion_method": "linear_insertion",
+        "self_retaining": false,
+        "remaining_unfixed_dof": [
+          "withdrawal_along_insertion_axis"
+        ],
+        "movement_constraints": "Side walls limit transverse motion and rotation after clearance take-up; axial withdrawal remains possible",
+        "seating_depth_checked": true,
+        "local_wall_envelope_checked": true,
+        "physical_strength_checked": false
+      }
+    },
+    {
+      "index": 2,
+      "lower_part": "part_2",
+      "upper_part": "part_3",
+      "interface_z": 80.0,
+      "parameters": {
+        "type": "groove",
+        "profile": {
+          "kind": "rectangular",
+          "opening_width": 10.157449787299495,
+          "depth": 4.443073502107377,
+          "bottom_width": null,
+          "neck_depth": null,
+          "radius": null
+        },
+        "center_in_cut_frame": [
+          0.0,
+          0.0,
+          0
+        ],
+        "tool_length": 13.550528572634681,
+        "central_engagement_length": 13.550528572634681,
+        "clearance": 0.2,
+        "clearance_meaning": "normal_offset_of_profile",
+        "measured_profile_surface_gaps": [
+          0.20000000000000018,
+          0.20000000000000018,
+          0.20000000000000018
+        ],
+        "axial_end_clearance": 0.2,
+        "round_radial_clearance": null,
+        "round_diametral_clearance": null,
+        "open_ends": "closed_pocket",
+        "insertion": "normal_to_split",
+        "transferred_volume": 611.539365425051,
+        "profile_containment_checked": true,
+        "material_check": "central envelope and anchor containment; valid single-solid outputs",
+        "global_minimum_wall_certified": false,
+        "adaptive": false,
+        "local_material_margin": 1.0,
+        "volume_tolerance_used": 1e-05,
+        "joint_type": "mortise_tenon",
+        "socket": "blind",
+        "tenon_depth": 4.443073502107377,
+        "socket_depth": 4.643073502107377,
+        "bottom_clearance": 0.20000000000000018,
+        "socket_length": 13.950528572634681,
+        "socket_width": 10.557449787299495,
+        "insertion_direction_in_cut_frame": [
+          0,
+          0,
+          -1
+        ],
+        "insertion_method": "linear_insertion",
+        "self_retaining": false,
+        "remaining_unfixed_dof": [
+          "withdrawal_along_insertion_axis"
+        ],
+        "movement_constraints": "Side walls limit transverse motion and rotation after clearance take-up; axial withdrawal remains possible",
+        "seating_depth_checked": true,
+        "local_wall_envelope_checked": true,
+        "physical_strength_checked": false
+      }
+    }
+  ],
+  "files": {
+    "original": "original/long_cylinder.step",
+    "raw_parts": "raw_parts/",
+    "grooved_parts": "grooved_parts/",
+    "assembly_step": "grooved_cylinder_assembly.step",
+    "assembly_stl": "grooved_cylinder_assembly.stl"
+  }
+}

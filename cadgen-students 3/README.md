@@ -92,6 +92,10 @@ the CLI or Python presets above. For procedural sketches, use
 
 ## More options
 
+Geometry-only reconstruction of unordered CAD parts (2–5 solids), including
+randomized preparation, sequential search, STEP stages and reference evaluation:
+[Самостоятельная сборка по геометрии](ASSEMBLY_RECONSTRUCTION.md).
+
 ```bash
 cadgen gen --help
 ```
