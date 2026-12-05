@@ -55,7 +55,7 @@ def potentially_compatible(fa,fb,settings):
          settings.max_radial_clearance+settings.distance_tolerance) for a in fa for b in fb)
 
 
-def hypotheses(features_a, features_b, settings):
+def _face_hypotheses(features_a, features_b, settings):
     # Give constrained cylinder fits priority before potentially numerous planes.
     for a in sorted(features_a,key=lambda f:f.kind!='cylinder'):
         for b in sorted(features_b,key=lambda f:f.kind!='cylinder'):
@@ -125,6 +125,54 @@ def hypotheses(features_a, features_b, settings):
                 for sign in (-1,1):
                     r=basis(sign*u,-a.axis)@basis(v,b.axis).T
                     yield a,b,r,a.origin-r@b.origin
+
+
+def hypotheses(features_a, features_b, settings):
+    """Opening footprints first, then fair rounds across face pairs.
+
+    Previously the first face's anchors could consume the entire pair budget.
+    Missing shoulder footprints locate a socket/tongue even when their host
+    faces have unequal areas and centroids displaced by a Boolean slot cut.
+    """
+    opening_pairs=[]
+    for a in features_a:
+        for b in features_b:
+            for oa in a.openings:
+                for ob in b.openings:
+                    wa,wb=oa['sizes'][0],ob['sizes'][0]
+                    if abs(wa-wb)>max(2*settings.max_radial_clearance,.08*max(wa,wb)):
+                        continue
+                    opening_pairs.append((abs(wa-wb),a,b,oa,ob))
+    opening_pairs.sort(key=lambda p:p[0])
+    for _,a,b,oa,ob in opening_pairs:
+        for u in oa['tangents']:
+            for v in ob['tangents']:
+                for sign in (-1,1):
+                    r=basis(sign*u,-a.axis)@basis(v,b.axis).T
+                    yield a,b,r,oa['origin']-r@ob['origin']
+
+    streams=[]
+    for a in features_a:
+        for b in features_b:
+            if a.kind!=b.kind: continue
+            if a.kind=='plane':
+                exact=plane_compatible(a,b,settings) or boundary_compatible(a,b,settings)
+                if not exact and not expanded_plane_compatible(a,b,features_a,features_b,settings):
+                    continue
+                priority=(1 if exact else 2,-min(a.area,b.area))
+            else:
+                if {a.role,b.role}!={'inner','outer'}: continue
+                priority=(0,abs(a.radius-b.radius))
+            streams.append((priority,_face_hypotheses([a],[b],settings)))
+    active=[stream for _,stream in sorted(streams,key=lambda s:s[0])]
+    while active:
+        following=[]
+        for stream in active:
+            proposal=next(stream,None)
+            if proposal is not None:
+                yield proposal
+                following.append(stream)
+        active=following
 
 
 def pair_candidates(a_shape, b_shape, fa, fb, settings, budget):

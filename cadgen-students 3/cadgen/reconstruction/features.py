@@ -28,6 +28,7 @@ class Feature:
     outer_center: object = None
     angle: float = 2*math.pi
     anchors: tuple = ()
+    openings: tuple = ()
 
 
 def unit(v):
@@ -57,6 +58,51 @@ def tangents(edges, axis):
     # The former four-vector truncation depended on OCC edge enumeration and
     # could drop the only direction that fixes roll for V/T/undercut profiles.
     return result[:12] or [frame(axis)[:, 0]]
+
+
+def opening_patches(patch, axis, tolerance):
+    """Negative planar footprints of sockets AND integral tongues.
+
+    A tongue removes its root footprint from its shoulder face just as a
+    socket removes its entrance. Matching these footprints fixes the lateral
+    offset that a face centroid loses. Coplanar fragments are considered
+    together. Curves are sampled only to construct an inscribed proposal hull;
+    all final contact/collision tests still use the original B-rep.
+    """
+    import cadquery as cq
+    from scipy.spatial import ConvexHull, QhullError
+    points = []
+    for edge in patch.Edges():
+        steps = 2 if edge.geomType() == 'LINE' else 33
+        points.extend(edge.positionAt(float(t)).toTuple() for t in np.linspace(0, 1, steps))
+    if len(points) < 3:
+        return ()
+    points = np.asarray(points)
+    center = points.mean(axis=0)
+    axes = frame(axis)[:, :2]
+    xy = (points-center) @ axes
+    try:
+        hull = ConvexHull(xy)
+    except QhullError:
+        return ()
+    # A convex face has no missing footprint. Avoid a Boolean for that case.
+    if hull.volume-patch.Area() <= max(tolerance*tolerance, hull.volume*1e-4):
+        return ()
+    wire = cq.Wire.makePolygon([cq.Vector(*p) for p in points[hull.vertices]], close=True)
+    missing = cq.Face.makeFromWires(wire).cut(patch)
+    openings = []
+    for face in missing.Faces():
+        area = face.Area()
+        if area < max(tolerance*tolerance, hull.volume*1e-4):
+            continue
+        origin = np.asarray(face.Center().toTuple())
+        directions = tangents(face.Edges(), axis)
+        vertices = np.asarray([v.Center().toTuple() for v in face.Vertices()])
+        if len(vertices) < 2:
+            continue
+        sizes = sorted(np.ptp((vertices-origin) @ basis(directions[0], axis)[:, :2], axis=0))
+        openings.append(dict(origin=origin, tangents=directions, area=area, sizes=sizes))
+    return tuple(sorted(openings, key=lambda o: -o['area'])[:8])
 
 
 def extract(shape, budget=None):
@@ -102,12 +148,16 @@ def extract(shape, budget=None):
         placed=False
         for group in groups:
             reference=group[0]
-            if abs(float(np.dot(face.axis,reference.axis)))<1.-1e-8: continue
+            # Opposite normals can bound a thin ledge; they are NOT one patch.
+            if float(np.dot(face.axis,reference.axis))<1.-1e-8: continue
             if abs(float(np.dot(face.origin-reference.origin,reference.axis)))>tolerance: continue
             group.append(face); placed=True; break
         if not placed: groups.append([face])
     for group_index,group in enumerate(groups):
-        if len(group)<2: continue
+        if budget: budget.check()
+        if len(group)<2:
+            group[0].openings=opening_patches(group[0].face,group[0].axis,tolerance)
+            continue
         from cadquery import Compound
         area=sum(f.area for f in group)
         if area<=0: continue
@@ -123,7 +173,9 @@ def extract(shape, budget=None):
                    np.linalg.norm(anchor[1]-old[1])<=tolerance for old in unique): continue
             unique.append(anchor)
             if len(unique)>=24: break
-        result.append(Feature("plane",-1-group_index,Compound.makeCompound([f.face for f in group]),
+        patch=Compound.makeCompound([f.face for f in group])
+        result.append(Feature("plane",-1-group_index,patch,
             center,group[0].axis,tangents(edges,group[0].axis),area,
-            outer_center=center,anchors=tuple(unique)))
+            outer_center=center,anchors=tuple(unique),
+            openings=opening_patches(patch,group[0].axis,tolerance)))
     return result
