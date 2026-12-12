@@ -1,5 +1,10 @@
 # CADGen — student distribution
 
+Оконный запуск: откройте `main.py` в корне репозитория либо дважды щёлкните
+`Запустить CADGen.cmd`. [Режимы генерации, сборки и базовой оценки](WORKBENCH.md).
+
+Новый вход: [собранный STL-эталон + разбросанные STL-компоненты](STL_ASSEMBLY.md).
+
 Generate CAD programs and STL meshes using public Python dependencies.
 No access to the original GitLab repositories is needed for procedural generation.
 

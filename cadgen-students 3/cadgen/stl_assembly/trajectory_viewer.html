@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Траектории сборки STL</title>
+<style>
+  :root { color-scheme:light; font:16px system-ui, sans-serif; color:#14283d; background:#f2f5f8 }
+  body { max-width:1100px; margin:24px auto; padding:0 16px }
+  h1 { font-size:clamp(1.35rem,3vw,2rem); margin:.4rem 0 1rem }
+  a { color:#145493 }
+  nav, .controls, .files, .legend { display:flex; flex-wrap:wrap; gap:.65rem 1rem; align-items:center; margin:12px 0 }
+  button, select { font:inherit; border:1px solid #aebccd; border-radius:6px; background:white; color:inherit; padding:.45rem .7rem }
+  button:enabled { cursor:pointer }
+  button:disabled { opacity:.5 }
+  button.primary { background:#184b79; border-color:#184b79; color:white }
+  .viewport { position:relative; height:clamp(310px,54vw,590px); border:1px solid #bbc9d8; border-radius:10px; background:#e9eff6; overflow:hidden }
+  #scene, #annotation { position:absolute; inset:0; width:100%; height:100% }
+  #scene { cursor:grab; touch-action:none }
+  #scene:active { cursor:grabbing }
+  #annotation { pointer-events:none }
+  #motion { flex:1; min-width:155px }
+  #missing { position:absolute; inset:40% 10% auto; text-align:center; background:white; padding:1rem; border-radius:8px }
+  .legend span::before { content:""; display:inline-block; width:.9rem; height:.9rem; border-radius:3px; margin-right:.4rem; background:var(--swatch); vertical-align:-.05rem }
+  .secondary { color:#4b6176; font-size:.9rem }
+</style>
+<body>
+<a href="../report.html">К отчёту сборки</a>
+<h1>Пошаговая сборка STL</h1>
+<nav>
+  <button id="prev" type="button">← Назад</button>
+  <label for="steps">Шаг</label><select id="steps"></select>
+  <button id="next" type="button">Дальше →</button>
+</nav>
+<p id="description" aria-live="polite"></p>
+<div class="viewport" id="viewport">
+  <canvas id="scene" aria-label="Трёхмерная сцена установки детали"></canvas>
+  <canvas id="annotation" aria-hidden="true"></canvas>
+  <p id="missing" hidden>Браузер не включил WebGL. Цветную сцену PLY можно открыть по ссылке под просмотром.</p>
+</div>
+<div class="legend">
+  <span style="--swatch:#4375af">Установленные детали</span>
+  <span style="--swatch:#fa9e35">Входящая деталь</span>
+  <span style="--swatch:#d5352b">Направление к месту установки</span>
+</div>
+<div class="controls">
+  <button class="primary" id="play" type="button">Воспроизвести</button>
+  <label for="motion">Положение</label><input id="motion" type="range" min="0" max="1000" value="0">
+  <button id="reset" type="button">Исходный вид</button>
+</div>
+<div class="files">
+  <a id="ply">Цветная сцена PLY</a><a id="stl">Сцена STL со стрелкой</a><a id="arrow">Отдельная стрелка STL</a>
+  <a id="assembled">Сборка после шага</a><a id="part">Установленная деталь</a><a id="poses">Позы JSON</a>
+</div>
+<p class="secondary">Перетащите сцену для поворота, прокрутите для увеличения. Показано последнее сближение из проверенного пути. В JSON записаны все дискретные позы.</p>
+<script id="assembly-data" type="application/json">/*ASSEMBLY_DATA*/</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById('assembly-data').textContent);
+const element = id => document.getElementById(id);
+const scene = element('scene'), annotation = element('annotation'), motion = element('motion');
+const context = annotation.getContext('2d');
+const gl = scene.getContext('webgl', {antialias:true, alpha:false});
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const add = (a,b) => a.map((v,i)=>v+b[i]);
+const sub = (a,b) => a.map((v,i)=>v-b[i]);
+const scale = (a,k) => a.map(v=>v*k);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => scale(a,1/(Math.hypot(...a)||1));
+const rotate = (p,axis,angle) => add(add(scale(p,Math.cos(angle)),scale(cross(axis,p),Math.sin(angle))),scale(axis,dot(axis,p)*(1-Math.cos(angle))));
+
+let index=0, step, eye, right, up, zoom=1, drag, playing=false, fromTime=0, fromPosition=0;
+let program, uniforms, vertexAttribute, normalAttribute;
+const meshes = new Map();
+for (const [name, encoded] of Object.entries(data.meshes)) {
+  const raw = Uint8Array.from(atob(encoded), character=>character.charCodeAt(0));
+  const points = new Float32Array(raw.buffer);
+  const vertices = new Float32Array(points.length*2);
+  const low = [Infinity,Infinity,Infinity], high = [-Infinity,-Infinity,-Infinity];
+  for (let i=0; i<points.length; i+=9) {
+    const a=points.slice(i,i+3), b=points.slice(i+3,i+6), c=points.slice(i+6,i+9);
+    const n=unit(cross(sub(b,a),sub(c,a)));
+    for (let j=0; j<3; j++) {
+      const start=i+j*3;
+      for (let axis=0; axis<3; axis++) {
+        const v=points[start+axis];
+        vertices[start*2+axis]=v;
+        vertices[start*2+3+axis]=n[axis];
+        low[axis]=Math.min(low[axis],v); high[axis]=Math.max(high[axis],v);
+      }
+    }
+  }
+  let buffer=null;
+  if (gl) {
+    buffer=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+  }
+  meshes.set(name,{buffer, count:points.length/3, low, high});
+}
+
+function shader(type, source) {
+  const result=gl.createShader(type);
+  gl.shaderSource(result,source); gl.compileShader(result);
+  if (!gl.getShaderParameter(result,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(result));
+  return result;
+}
+if (gl) {
+  program=gl.createProgram();
+  gl.attachShader(program,shader(gl.VERTEX_SHADER,`
+    attribute vec3 point, normal;
+    uniform vec3 center, right, up, eye, limits, offset, color;
+    varying vec3 shade;
+    void main() {
+      vec3 p=point+offset-center;
+      gl_Position=vec4(dot(p,right)/limits.x,dot(p,up)/limits.y,-dot(p,eye)/limits.z,1.0);
+      vec3 light=normalize(eye*0.78+up*0.53-right*0.33);
+      shade=color*(0.66+0.38*max(dot(normal,light),0.0));
+    }`));
+  gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
+    precision mediump float;
+    varying vec3 shade;
+    void main() { gl_FragColor=vec4(shade,1.0); }`));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
+  uniforms=Object.fromEntries(['center','right','up','eye','limits','offset','color'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  vertexAttribute=gl.getAttribLocation(program,'point'); normalAttribute=gl.getAttribLocation(program,'normal');
+  gl.enableVertexAttribArray(vertexAttribute); gl.enableVertexAttribArray(normalAttribute);
+} else {
+  element('missing').hidden=false;
+}
+
+function resetCamera() {
+  const d=step.direction;
+  const preferred=Math.abs(d[2])>.94 ? [0,1,0] : [0,0,1];
+  const vertical=unit(sub(preferred,scale(d,dot(preferred,d))));
+  eye=unit(add(scale(d,-.45),add(scale(vertical,.38),scale(cross(d,vertical),-.81))));
+  right=unit(sub(d,scale(eye,dot(d,eye))));
+  up=unit(cross(eye,right)); zoom=1;
+}
+
+function visibleBounds() {
+  const points=[];
+  function corners(name, offset) {
+    const {low,high}=meshes.get(name);
+    for (const x of [low[0],high[0]]) for (const y of [low[1],high[1]]) for (const z of [low[2],high[2]])
+      points.push(add([x,y,z],offset));
+  }
+  const zero=[0,0,0];
+  for (const name of step.stationary) corners(name,zero);
+  corners(step.part,zero); corners(step.part,step.offsets[step.start_index]);
+  points.push(step.arrow_start,step.arrow_end);
+  const axes=[right,up,eye];
+  const lengths=[], center=[0,0,0];
+  for (const axis of axes) {
+    const values=points.map(point=>dot(point,axis));
+    const low=Math.min(...values), high=Math.max(...values);
+    const contribution=scale(axis,(low+high)*.5);
+    for (let i=0;i<3;i++) center[i]+=contribution[i];
+    lengths.push((high-low)*.5);
+  }
+  const aspect=scene.width/scene.height;
+  const height=Math.max(lengths[0]/aspect,lengths[1],1e-9)*1.21/zoom;
+  return {center,limits:[height*aspect,height,Math.max(lengths[2]*1.3,1e-9)]};
+}
+
+function draw() {
+  if (!gl || !step) return;
+  const rect=scene.getBoundingClientRect();
+  const ratio=Math.min(devicePixelRatio||1,2);
+  const w=Math.max(1,Math.round(rect.width*ratio)), h=Math.max(1,Math.round(rect.height*ratio));
+  if (w!==scene.width || h!==scene.height || w!==annotation.width) {
+    scene.width=annotation.width=w; scene.height=annotation.height=h;
+  }
+  const {center,limits}=visibleBounds();
+  const progress=Number(motion.value)/1000;
+  gl.viewport(0,0,w,h); gl.clearColor(.91,.935,.96,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  for (const [key,value] of Object.entries({center,limits,right,up,eye})) gl.uniform3fv(uniforms[key],value);
+  function drawMesh(name,color,offset) {
+    const mesh=meshes.get(name);
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
+    gl.vertexAttribPointer(vertexAttribute,3,gl.FLOAT,false,24,0);
+    gl.vertexAttribPointer(normalAttribute,3,gl.FLOAT,false,24,12);
+    gl.uniform3fv(uniforms.offset,offset); gl.uniform3fv(uniforms.color,color);
+    gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  }
+  for (const name of step.stationary) drawMesh(name,[.30,.53,.76],[0,0,0]);
+  drawMesh(step.part,[.99,.64,.20],scale(step.offsets[step.start_index],1-progress));
+  context.clearRect(0,0,w,h);
+  if (progress>.98) return;
+  function project(p) {
+    const local=sub(p,center);
+    return [(1+dot(local,right)/limits[0])*w*.5,(1-dot(local,up)/limits[1])*h*.5];
+  }
+  const [x0,y0]=project(step.arrow_start), [x1,y1]=project(step.arrow_end);
+  const length=Math.hypot(x1-x0,y1-y0);
+  if (length<5*ratio) return;
+  const arrowSize=Math.min(15*ratio,length*.32), dx=(x1-x0)/length, dy=(y1-y0)/length;
+  context.save(); context.lineCap='round'; context.lineJoin='round';
+  context.setLineDash([6*ratio,5*ratio]); context.beginPath(); context.moveTo(x0,y0);
+  context.lineTo(x1-arrowSize*dx*.8,y1-arrowSize*dy*.8);
+  context.lineWidth=7*ratio; context.strokeStyle='white'; context.stroke();
+  context.lineWidth=3.5*ratio; context.strokeStyle='#d5352b'; context.stroke();
+  context.setLineDash([]); context.beginPath(); context.moveTo(x1,y1);
+  context.lineTo(x1-arrowSize*(dx+dy*.48),y1-arrowSize*(dy-dx*.48));
+  context.lineTo(x1-arrowSize*(dx-dy*.48),y1-arrowSize*(dy+dx*.48));
+  context.closePath(); context.fillStyle='#d5352b'; context.fill();
+  context.lineWidth=1.5*ratio; context.strokeStyle='white'; context.stroke(); context.restore();
+}
+
+function stop() { playing=false; element('play').textContent='Воспроизвести'; }
+function show(newIndex) {
+  stop(); index=newIndex; step=data.steps[index];
+  element('steps').selectedIndex=index;
+  element('prev').disabled=index===0; element('next').disabled=index===data.steps.length-1;
+  const action=step.receiver ? `Установить ${step.part} к ${step.receiver}` : `Разместить ${step.part} на позиции эталона. Контакт с установленными деталями не найден`;
+  element('description').textContent=`${action}. Деталей ${step.stationary.length} → ${step.stationary.length+1}.`;
+  for (const [id,key] of [['ply','path'],['stl','stl'],['arrow','arrow'],['assembled','assembled'],['part','component'],['poses','poses']])
+    element(id).href=step[key];
+  motion.value=0; resetCamera(); draw();
+}
+function animate(now) {
+  if (!playing) return;
+  motion.value=Math.min(1000,fromPosition+(now-fromTime)*.52);
+  draw();
+  if (Number(motion.value)<1000) requestAnimationFrame(animate); else stop();
+}
+data.steps.forEach((value,i)=>element('steps').add(new Option(`${i+1} из ${data.steps.length} · ${value.part}`,i)));
+element('steps').onchange=event=>show(Number(event.target.value));
+element('prev').onclick=()=>show(index-1); element('next').onclick=()=>show(index+1);
+element('play').disabled=!gl;
+element('play').onclick=()=>{
+  if (playing) { stop(); return; }
+  if (Number(motion.value)===1000) motion.value=0;
+  fromPosition=Number(motion.value); fromTime=performance.now(); playing=true;
+  element('play').textContent='Пауза'; requestAnimationFrame(animate);
+};
+motion.oninput=()=>{ stop(); draw(); };
+element('reset').onclick=()=>{ stop(); motion.value=0; resetCamera(); draw(); };
+scene.onpointerdown=event=>{ drag=[event.clientX,event.clientY]; scene.setPointerCapture(event.pointerId); };
+scene.onpointermove=event=>{
+  if (!drag) return;
+  const dx=(event.clientX-drag[0])*.009, dy=(event.clientY-drag[1])*.009;
+  eye=rotate(eye,up,dx); right=rotate(right,up,dx);
+  eye=rotate(eye,right,dy); up=unit(cross(eye,right));
+  drag=[event.clientX,event.clientY]; draw();
+};
+scene.onpointerup=scene.onpointercancel=()=>{drag=null;};
+scene.addEventListener('wheel',event=>{event.preventDefault(); zoom=Math.min(5,Math.max(.4,zoom*Math.exp(-event.deltaY*.001))); draw();}, {passive:false});
+new ResizeObserver(draw).observe(element('viewport'));
+show(0);
+</script>
+</body>
+</html>

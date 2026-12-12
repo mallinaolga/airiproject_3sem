@@ -34,9 +34,13 @@ py-modules = ["Bolty", "Gaiki", "Otverstiya"]
 [tool.setuptools.dynamic]
 version = { attr = "cadgen.__version__" }
 
+[tool.setuptools.package-data]
+"cadgen.stl_assembly" = ["trajectory_viewer.html"]
+
 [project.optional-dependencies]
 test = ["pytest", "pytest-repeat"]
 defects = ["open3d", "psutil"]
+stl = ["rtree>=1.2,<2"]
 
 [project.scripts]
 cadgen = "cadgen.cli:app"
