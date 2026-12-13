@@ -15,6 +15,7 @@ MODES={
     'Слепая сборка готовых компонентов':'assemble',
     'Оценить сохранённые результаты':'evaluate',
     'STL: собрать компоненты по заданному эталону':'stl_reference',
+    'STL: собрать по эталону с лишними деталями':'stl_reference_with_extras',
 }
 CONNECTIONS={'Разные типы (весь штатный каталог)':'all','Автоматический выбор':'auto',
     'Профильные пазы':'groove','Шип–гнездо':'mortise_tenon','Ласточкин хвост':'dovetail',
@@ -72,7 +73,7 @@ class Workbench:
 
     def mode_changed(self,event=None):
         generating=MODES[self.mode.get()].startswith('generate')
-        stl=MODES[self.mode.get()]=='stl_reference'
+        stl=MODES[self.mode.get()].startswith('stl_')
         self.source_entry.configure(state='disabled' if generating else 'normal')
         self.connection_box.configure(state='readonly' if generating else 'disabled')
         for widget in (self.count_entry,self.seed_entry,self.depth_entry,self.eval_entry,self.config_entry): widget.configure(state='disabled' if stl else 'normal')
@@ -89,7 +90,8 @@ class Workbench:
             'generate_and_assemble':'Полный цикл. Эталон хранится отдельно и открывается только после слепой сборки.',
             'assemble':'Выберите case/input, папку набора моделей, проверенную сборку с metadata.json или папку отдельных STEP. Без эталона точность будет «не проверена».',
             'evaluate':'Повторить оценку сохранённых search.json. Папки case/input должны быть доступны. Сборка заново не запускается.',
-            'stl_reference':'Новый режим: собранный STL-эталон + разбросанные STL-компоненты. Результат сохраняется в координатах эталона.'}
+            'stl_reference':'Собранный STL-эталон и разбросанные STL-компоненты. Результат сохраняется в координатах эталона.',
+            'stl_reference_with_extras':'Выберите эталон и все STL-компоненты. Программа определит нужные детали и положит лишние рядом со сборкой.'}
         self.hint.set(hints[MODES[self.mode.get()]])
 
     def choose_dir(self,variable):
@@ -106,7 +108,7 @@ class Workbench:
 
     def start(self):
         try:
-            mode=MODES[self.mode.get()]; stl=mode=='stl_reference'
+            mode=MODES[self.mode.get()]; stl=mode.startswith('stl_')
             count=1 if stl else int(self.count.get()); seed=0 if stl else int(self.seed.get()); depth=4 if stl else int(self.depth.get())
             seconds=float(self.seconds.get()); evaluation=30. if stl else float(self.eval_seconds.get())
             import math
@@ -143,7 +145,7 @@ class Workbench:
     def stop(self):
         if self.output and self.process and self.process.poll() is None:
             (self.output/'cancel.request').touch(); self.stop_button.configure(state='disabled')
-            self.status.set('Остановка поиска STL. Найденные положения будут сохранены.' if MODES[self.mode.get()]=='stl_reference' else 'Остановка после текущей модели. Уже полученные результаты сохраняются.')
+            self.status.set('Остановка поиска STL. Найденные положения будут сохранены.' if MODES[self.mode.get()].startswith('stl_') else 'Остановка после текущей модели. Уже полученные результаты сохраняются.')
 
     def poll(self):
         if self.process:

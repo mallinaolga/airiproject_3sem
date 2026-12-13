@@ -1,13 +1,14 @@
 """STL-only registration in the target frame, including negative kinematic cases."""
 import json
 from pathlib import Path
+import shutil
 import numpy as np
 import pytest
 import trimesh
 import cadquery as cq
 from scipy.spatial.transform import Rotation
 
-from cadgen.stl_assembly import assemble,Settings
+from cadgen.stl_assembly import assemble,assemble_with_extras,Settings
 from cadgen.stl_assembly.geometry import MeshQuery,Budget,collision,load_stl
 from cadgen.stl_assembly.planning import plan_order,assign
 from cadgen.stl_assembly.triangle_layout import recover_triangle_layout
@@ -15,9 +16,9 @@ from cadgen.stl_assembly.validation import check_reference,check_material
 from cadgen.reconstruction.examples import pin_hole,chain
 
 
-def dataset(root,kind='pin',fused=False,remesh=False,scattered=True):
+def dataset(root,kind='pin',fused=False,remesh=False,scattered=True,count=3):
     root.mkdir(); folder=root/'input'; folder.mkdir()
-    shapes=pin_hole(.1) if kind=='pin' else chain(3)
+    shapes=pin_hole(.1) if kind=='pin' else chain(count)
     target=Rotation.from_euler('xyz',[.2,-.4,.15]).as_matrix()
     global_matrix=np.eye(4); global_matrix[:3,:3]=target; global_matrix[:3,3]=[71,-38,23]
     expected={}; rng=np.random.default_rng(20261207)
@@ -265,3 +266,59 @@ def test_internal_material_is_checked_even_with_matching_outer_surface(tmp_path)
     reference=MeshQuery(trimesh.util.concatenate([solid,anchor]),128)
     result=check_material(queries,{n:np.eye(4) for n in queries},reference,.001,128,Budget(10))
     assert result['checked'] and not result['passed']
+
+
+@pytest.mark.parametrize('fused,count', [(False, 6), (True, 3)])
+def test_select_subset_and_lay_out_spares(tmp_path, fused, count):
+    reference, parts, expected = dataset(tmp_path / 'case', kind='chain', count=count, fused=fused)
+    shutil.copyfile(parts / 'piece_0.stl', parts / 'zz_duplicate.stl')
+    trimesh.creation.box([100, 4, 3]).export(parts / 'zz_unrelated.stl')
+    output = tmp_path / 'result'
+    report = assemble_with_extras(reference, parts, output,
+        Settings(max_seconds=60, samples=128, max_triangle_seeds=600, path_steps=12))
+    assert report['saved_geometry_matched_within_tolerance'], report
+    selection = report['selection']
+    assert selection['status'] == 'verified'
+    assert selection['extra_parts'] == ['zz_duplicate', 'zz_unrelated']
+    assert selection['used_parts'] == sorted(expected)
+    assert report['requested_parts'] == count + 2
+    assert report['installed_parts'] == count
+    assert report['placement_method'] == ('surface_registration' if fused else 'complete_triangle_layout')
+    assert set(report['assembly_plan']['order']) == set(expected)
+    assert len(report['assembly_plan']['steps']) == count - 1
+    assert set(report['transforms']) == set(expected)
+    assert (output / 'trajectories/index.html').is_file()
+    assert_positions(report, parts, expected, output)
+
+    assembled = trimesh.load_mesh(output / 'assembled.stl', process=False)
+    scene = trimesh.load_mesh(output / 'assembled_with_extras.stl', process=False)
+    assert np.array_equal(scene.triangles[:len(assembled.faces)], assembled.triangles)
+    right = assembled.bounds[1, 0]
+    offset = len(assembled.faces)
+    for name in selection['scene']['order']:
+        original = trimesh.load_mesh(parts / (name + '.stl'))
+        spare = trimesh.load_mesh(output / 'extras' / (name + '.stl'), process=False)
+        assert np.allclose(original.extents, spare.extents, atol=1e-4)
+        assert spare.bounds[0, 0] > right
+        assert np.array_equal(scene.triangles[offset:offset+len(spare.faces)], spare.triangles)
+        right = spare.bounds[1, 0]
+        offset += len(spare.faces)
+    assert len(scene.faces) == offset
+    colored = trimesh.load_mesh(output / 'assembled_with_extras.ply', process=False)
+    assert np.all(colored.visual.face_colors[:len(assembled.faces)] == [68, 130, 220, 255])
+    assert np.all(colored.visual.face_colors[len(assembled.faces):] == [240, 145, 52, 255])
+    assert 'assembled_with_extras.stl' in (output / 'report.html').read_text(encoding='utf-8')
+
+
+def test_missing_required_piece_does_not_label_inputs_as_spares(tmp_path):
+    reference, parts, _ = dataset(tmp_path / 'case', kind='chain', remesh=True)
+    (parts / 'piece_2.stl').unlink()
+    trimesh.creation.box([400, 200, 200]).export(parts / 'unrelated.stl')
+    output = tmp_path / 'result'
+    report = assemble_with_extras(reference, parts, output,
+        Settings(max_seconds=40, samples=96, max_triangle_seeds=300))
+    assert report['status'] == 'unresolved'
+    assert report['selection']['unresolved_parts'] == ['piece_0', 'piece_1', 'unrelated']
+    assert not report['selection']['extra_parts']
+    assert not (output / 'assembled_with_extras.stl').exists()
+    assert not (output / 'trajectories').exists()

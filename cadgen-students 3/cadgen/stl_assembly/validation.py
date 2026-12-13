@@ -75,36 +75,54 @@ def check_reference(queries,poses,reference,tolerance,samples,budget):
     return dict(passed=True,**result)
 
 
-def check_material(queries,poses,reference,tolerance,samples,budget):
-    if not reference.closed or not all(q.closed for q in queries.values()):
-        return dict(checked=False,reason='open_mesh')
+def interior_witnesses(reference, tolerance, samples, budget):
+    """Sample deep reference material independently of registration."""
     budget.check()
-    rng=np.random.default_rng(900001)
-    points=rng.uniform(*reference.mesh.bounds,(max(1024,samples*4),3))
-    surface,_,normals=verification_points(reference,samples)
-    points=np.vstack([points,surface-normals*tolerance*4])
-    inside=[]
-    for start in range(0,len(points),256):
-        budget.check(); chunk=points[start:start+256]
-        inside.extend(chunk[reference.deep_inside(chunk,tolerance*1.5)])
-        if len(inside)>=samples: break
-    if not inside: return dict(checked=False,reason='no_interior_samples_at_this_tolerance')
-    points=np.asarray(inside[:samples]); covered=np.zeros(len(points),dtype=bool)
-    for name,matrix in poses.items():
-        ids=np.flatnonzero(~covered)
-        for start in range(0,len(ids),256):
-            budget.check(); chunk=ids[start:start+256]
-            local=inverse_points(points[chunk],matrix); query=queries[name]
-            low,high=query.mesh.bounds
-            near_bbox=np.all(local>=low-tolerance*1.5,axis=1)&np.all(local<=high+tolerance*1.5,axis=1)
-            relevant=np.flatnonzero(near_bbox)
-            if not len(relevant): continue
-            _,distance,_=query.near(local[relevant])
-            yes=distance<=tolerance*1.5
-            if not yes.all(): yes[~yes]=query.mesh.contains(local[relevant[~yes]])
-            covered[chunk[relevant[yes]]]=True
-    return dict(checked=True,passed=bool(covered.all()),points=len(points),covered_points=int(np.sum(covered)),
-        uncovered_examples=points[~covered][:4].tolist())
+    rng = np.random.default_rng(900001)
+    points = rng.uniform(*reference.mesh.bounds, (max(1024, samples * 4), 3))
+    surface, _, normals = verification_points(reference, samples)
+    points = np.vstack([points, surface - normals * tolerance * 4])
+    inside = []
+    for start in range(0, len(points), 256):
+        budget.check()
+        chunk = points[start:start + 256]
+        inside.extend(chunk[reference.deep_inside(chunk, tolerance * 1.5)])
+        if len(inside) >= samples:
+            break
+    return np.asarray(inside[:samples]).reshape((-1, 3))
+
+
+def material_coverage(query, matrix, points, tolerance, budget):
+    low, high = placed_bounds(query, matrix)
+    relevant = np.flatnonzero(np.all(points >= low - tolerance * 1.5, axis=1)
+                              & np.all(points <= high + tolerance * 1.5, axis=1))
+    covered = np.zeros(len(points), dtype=bool)
+    for start in range(0, len(relevant), 256):
+        budget.check()
+        ids = relevant[start:start + 256]
+        local = inverse_points(points[ids], matrix)
+        _, distance, _ = query.near(local)
+        yes = distance <= tolerance * 1.5
+        if not yes.all():
+            yes[~yes] = query.mesh.contains(local[~yes])
+        covered[ids] = yes
+    return covered
+
+
+def check_material(queries, poses, reference, tolerance, samples, budget):
+    if not reference.closed or not all(queries[name].closed for name in poses):
+        return dict(checked=False, reason='open_mesh')
+    points = interior_witnesses(reference, tolerance, samples, budget)
+    if not len(points):
+        return dict(checked=False, reason='no_interior_samples_at_this_tolerance')
+    covered = np.zeros(len(points), dtype=bool)
+    for name, matrix in poses.items():
+        ids = np.flatnonzero(~covered)
+        if not len(ids):
+            break
+        covered[ids] = material_coverage(queries[name], matrix, points[ids], tolerance, budget)
+    return dict(checked=True, passed=bool(covered.all()), points=len(points), covered_points=int(np.sum(covered)),
+                uncovered_examples=points[~covered][:4].tolist())
 
 
 def validate_assignment(queries,poses,reference,tolerance,settings,budget,cache=None):

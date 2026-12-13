@@ -1,5 +1,5 @@
 """STL-only registration, bounded assembly planning and reviewable artifacts."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from html import escape
 import json
 from pathlib import Path
@@ -16,6 +16,8 @@ from .registration import register,reference_components,ReferenceFeatures
 from .planning import assign,contacts,plan_order
 from .triangle_layout import recover_triangle_layout
 from .trajectory_views import export_trajectories
+from .subset import assign_subset, volume_check
+from .subset_view import export_with_extras
 
 
 def save_json(path,value):
@@ -36,7 +38,7 @@ def read_parts(folder,reference_path):
     return {p.stem:load_stl(p) for p in files},[str(p.resolve()) for p in files]
 
 
-def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,cancelled=None):
+def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,cancelled=None,allow_extras=False):
     settings=settings or Settings(); settings.validate()
     try: import rtree
     except ImportError as exc:
@@ -55,24 +57,22 @@ def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,ca
     if tolerance>scale*.02: raise ValueError('Допуск больше 2% размера эталона; проверьте единицы координат')
     queries={name:MeshQuery(mesh,settings.samples,42+i) for i,(name,mesh) in enumerate(meshes.items())}
     reference=MeshQuery(target_mesh,max(512,settings.samples*2),100)
-    volume_check=dict(checked=reference.closed and all(q.closed for q in queries.values()))
-    if volume_check['checked']:
-        source_volume=sum(abs(q.mesh.volume) for q in queries.values()); target_volume=abs(target_mesh.volume)
-        volume_check.update(parts_volume=float(source_volume),reference_volume=float(target_volume),
-            matches=bool(abs(source_volume-target_volume)<=max(target_volume*.005,target_mesh.area*tolerance*2)))
-    report=dict(schema_version='1.0',validation_policy='independent_features_surface_and_material',mode='stl_reference',guided_by_reference=True,mesh_only=True,
+    volumes = dict(checked=False) if allow_extras else volume_check(queries, queries, reference, tolerance)
+    report=dict(schema_version='1.0',validation_policy='independent_features_surface_and_material',
+        mode='stl_reference_with_extras' if allow_extras else 'stl_reference',guided_by_reference=True,mesh_only=True,
         step_inputs_used=False,pose_ground_truth_used=False,coordinate_frame='reference_STL',
         units='STL coordinate units; no rescaling',tolerance=tolerance,settings=asdict(settings),
         reference=str(Path(reference_path).resolve()),input_files=input_files,
         requested_parts=len(meshes),reference_shells=None,
         mesh_checks={n:dict(watertight=q.closed,faces=len(q.mesh.faces),removed_zero_area_faces=q.mesh.metadata.get('removed_zero_area_faces',0)) for n,q in queries.items()},
-        reference_watertight=reference.closed,material_volume_check=volume_check,candidates={},contacts=[],
+        reference_watertight=reference.closed,material_volume_check=volumes,candidates={},contacts=[],
         assembly_plan=dict(status='not_checked',order=[],steps=[]),
         unique_pose_proven=False,continuous_path_proven=False,mechanical_fixation_checked=False)
     poses={}; candidates={}; budget=Budget(settings.max_seconds,cancelled); phase='registration'
     try:
         update('Проверка соответствия треугольников компонентов и эталона')
-        layout=recover_triangle_layout(reference_path,input_files,meshes,tolerance,budget,settings.max_states)
+        layout=recover_triangle_layout(reference_path,input_files,meshes,tolerance,budget,settings.max_states,
+                                       allow_extras=allow_extras)
         if layout is not None:
             poses,placement=layout
             report['placement_method']='complete_triangle_layout'
@@ -87,32 +87,60 @@ def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,ca
             shells=reference_components(target_mesh)
             report['reference_shells']=len(shells)
             prepared=ReferenceFeatures(reference.mesh)
+            registration = settings
+            if allow_extras:
+                registration = replace(settings, max_candidates=max(settings.max_candidates, min(len(queries), 32)))
             for i,name in enumerate(sorted(queries,key=lambda n:-queries[n].mesh.area)):
+                budget.check()
                 update(f'Совмещение с эталоном: {i+1}/{len(queries)} — {name}')
-                values,diagnostics=register(queries[name],reference,shells,tolerance,settings,budget,prepared)
+                component_volume = volume_check(queries, (name,), reference, tolerance) if allow_extras else {}
+                if (component_volume.get('matches') is False
+                        and component_volume['parts_volume'] > component_volume['reference_volume']):
+                    values, diagnostics = [], dict(rejected='component_volume_exceeds_reference')
+                else:
+                    values,diagnostics=register(queries[name],reference,shells,tolerance,registration,budget,prepared)
                 candidates[name]=values
                 report['candidates'][name]=dict(diagnostics,count=len(values),
                     fits=[{k:v for k,v in c.items() if k!='matrix'} for c in values])
-            phase='assignment'; update('Совместный выбор положений компонентов')
-            poses,placement=assign(queries,candidates,reference,tolerance,settings,budget)
-            if volume_check.get('checked') and not volume_check['matches']: placement['reference_verified']=False
+            phase='assignment'
+            if allow_extras:
+                update('Выбор поднабора, который покрывает весь STL-эталон')
+                poses,placement=assign_subset(queries,candidates,reference,tolerance,settings,budget)
+                if placement['reference_verified']:
+                    report['material_volume_check'] = volume_check(queries, poses, reference, tolerance)
+            else:
+                update('Совместный выбор положений компонентов')
+                poses,placement=assign(queries,candidates,reference,tolerance,settings,budget)
+                if volumes.get('matches') is False:
+                    placement['reference_verified']=False
         report['placement']=placement
         if placement.get('interrupted'): raise SearchLimit(placement['interrupted'])
-        phase='contacts'; update('Поиск соседних поверхностей в координатах эталона')
-        report['contacts']=contacts(queries,poses,tolerance,scale,budget)
-        phase='planning'; update('Поиск порядка установки обратным разбором')
-        report['assembly_plan']=plan_order(queries,poses,reference,tolerance,settings,budget,
-                                           connections=report['contacts'])
-        if layout is not None and report['assembly_plan']['status']=='collision_detected':
-            report['assembly_plan']['reference_layout_has_interference']=True
+        if allow_extras and layout is not None:
+            report['material_volume_check'] = volume_check(queries, poses, reference, tolerance)
+        if not allow_extras or placement['reference_verified']:
+            selected_queries = {name: queries[name] for name in poses} if allow_extras else queries
+            phase='contacts'; update('Поиск соседних поверхностей в координатах эталона')
+            report['contacts']=contacts(selected_queries,poses,tolerance,scale,budget)
+            phase='planning'; update('Поиск порядка установки обратным разбором')
+            report['assembly_plan']=plan_order(selected_queries,poses,reference,tolerance,settings,budget,
+                                               connections=report['contacts'])
+            if layout is not None and report['assembly_plan']['status']=='collision_detected':
+                report['assembly_plan']['reference_layout_has_interference']=True
+        else:
+            report['assembly_plan']['reason'] = 'Поднабор, покрывающий эталон, не найден'
         report['termination']='completed'
     except SearchLimit as exc:
         report['termination']=str(exc); report['interrupted_stage']=phase
-        if phase=='registration':
+        if phase=='registration' and not allow_extras:
             # Keep completed registrations as tentative poses, without claiming a joint assignment.
             poses={name:values[0]['matrix'] for name,values in candidates.items() if values}
         report['assembly_plan'].update(status='not_checked',reason=f'Поиск остановлен на этапе {phase}')
     matched=report.get('placement',{}).get('reference_verified',False)
+    if allow_extras:
+        report['selection'] = dict(status='verified' if matched else 'unresolved',
+            used_parts=sorted(poses) if matched else [],
+            extra_parts=sorted(meshes.keys() - poses.keys()) if matched else [],
+            unresolved_parts=[] if matched else sorted(meshes))
     planned=report['assembly_plan']['status']=='sampled_sequence_found'
     report.update(installed_parts=len(poses),geometry_matched_within_tolerance=matched,
         status='matched_with_sampled_sequence' if matched and planned else 'matched_order_unresolved' if matched else 'unresolved',
@@ -155,14 +183,19 @@ def export(meshes,poses,reference,report,output):
     report['saved_geometry_matched_within_tolerance']=bool(report['geometry_matched_within_tolerance'] and report['export_coordinate_check']['passed'])
     if report['geometry_matched_within_tolerance'] and not report['export_coordinate_check']['passed']:
         report['status']='export_precision_insufficient'
+    scene = None
+    if report.get('selection', {}).get('status') == 'verified' and report['export_coordinate_check']['passed']:
+        extras = {name: meshes[name] for name in report['selection']['extra_parts']}
+        scene, layout = export_with_extras(combined, extras, report['tolerance'], output)
+        report['selection']['scene'] = layout
     export_trajectories(placed,report['assembly_plan'],report['tolerance'],output)
     save_json(output/'transforms.json',dict(coordinate_frame='reference_STL',additional_alignment_applied=False,parts=report['transforms']))
     save_json(output/'stl_report.json',report)
-    preview(meshes,reference,placed,output/'preview.png')
+    preview(meshes,reference,placed,output/'preview.png',scene=scene)
     write_html(report,output)
 
 
-def preview(inputs,reference,placed,path):
+def preview(inputs,reference,placed,path,*,scene=None):
     try:
         import matplotlib
         matplotlib.use('Agg')
@@ -173,17 +206,27 @@ def preview(inputs,reference,placed,path):
     figure=plt.figure(figsize=(15,5)); colors=['#4482dc','#f09134','#41af73','#b455b4','#cdb437']
     aligned=[reference]+list(placed.values())
     shared_low=np.min([m.bounds[0] for m in aligned],axis=0); shared_high=np.max([m.bounds[1] for m in aligned],axis=0)
-    for column,(title,meshes) in enumerate((('Разбросанные STL',list(inputs.values())),('Заданный эталон',[reference]),('Найденные положения',list(placed.values()))),1):
+    panels = [('Разбросанные STL', list(inputs.values())), ('Заданный эталон', [reference]),
+              ('Найденные положения', list(placed.values()))]
+    if scene:
+        panels[-1] = ('Сборка и лишние детали', list(scene))
+    for column,(title,meshes) in enumerate(panels,1):
         axis=figure.add_subplot(1,3,column,projection='3d'); axis.set_title(title)
         if not meshes: axis.set_axis_off(); continue
-        low=np.min([m.bounds[0] for m in meshes],axis=0) if column==1 else shared_low
-        high=np.max([m.bounds[1] for m in meshes],axis=0) if column==1 else shared_high
+        independent_bounds = column == 1 or (column == 3 and scene is not None)
+        low=np.min([m.bounds[0] for m in meshes],axis=0) if independent_bounds else shared_low
+        high=np.max([m.bounds[1] for m in meshes],axis=0) if independent_bounds else shared_high
         center=(low+high)/2; radius=max(high-low)*.58
         for i,mesh in enumerate(meshes):
             faces=mesh.triangles[::max(1,len(mesh.faces)//4000)]
-            axis.add_collection3d(Poly3DCollection(faces,facecolor=colors[i%len(colors)],edgecolor='none',alpha=.9))
+            color = '#f09134' if column == 3 and scene is not None and i else colors[i % len(colors)]
+            axis.add_collection3d(Poly3DCollection(faces,facecolor=color,edgecolor='none',alpha=.9))
         axis.set(xlim=(center[0]-radius,center[0]+radius),ylim=(center[1]-radius,center[1]+radius),zlim=(center[2]-radius,center[2]+radius))
         axis.set_box_aspect((1,1,1)); axis.view_init(25,35)
+        if column == 3 and scene is not None:
+            # Looking along Y makes the clearances along X visible together.
+            axis.set_proj_type('ortho')
+            axis.view_init(elev=20, azim=-90)
         if column==1: axis.set_axis_off()
         else:
             axis.set_xlabel('X',fontsize=8); axis.set_ylabel('Y',fontsize=8); axis.set_zlabel('Z',fontsize=8)
@@ -216,6 +259,28 @@ def write_html(report,output):
     volume=report.get('material_volume_check',{})
     if volume.get('checked'): body+='<p>Суммарный объём компонентов согласуется с эталоном: '+('да' if volume['matches'] else 'нет')+'.</p>'
     else: body+='<p>Проверка объёма материала не выполнена: не все сетки замкнуты.</p>'
+    if 'selection' in report:
+        selection = report['selection']
+        body += '<h2>Выбор компонентов</h2>'
+        if selection['status'] == 'verified':
+            used = len(selection['used_parts'])
+            extras = selection['extra_parts']
+            body += f'<p>В сборке {used} из {report["requested_parts"]} компонентов. Лишних деталей {len(extras)}.</p>'
+            scene_layout = selection.get('scene')
+            if scene_layout:
+                body += '<p><a href="assembled_with_extras.stl">Сборка и лишние детали STL</a> · '
+                body += '<a href="assembled_with_extras.ply">Цветная PLY</a>. '
+                body += 'В цветном файле лишние детали показаны оранжевым.</p>'
+            if extras:
+                body += '<ul>'
+                for name in extras:
+                    label = escape(name)
+                    if scene_layout:
+                        label = f'<a href="extras/{quote(name + ".stl")}">{label}</a>'
+                    body += f'<li>{label}</li>'
+                body += '</ul><p>Одинаковые экземпляры взаимозаменяемы.</p>'
+        else:
+            body += '<p>Поднабор, покрывающий эталон, пока не найден. Статус компонентов не определён.</p>'
     if (output/'preview.png').exists(): body+='<img src="preview.png" alt="Вход, эталон и результат" style="width:100%">'
     body+='<h2>Преобразования в координаты эталона</h2><table><tr><th>Компонент</th><th>Перенос X, Y, Z</th><th>Вариантов положения</th></tr>'
     for name,p in report['transforms'].items():
@@ -256,9 +321,10 @@ def run_job(config,progress=None):
         print(stage,flush=True)
         if progress: progress(record)
     settings=Settings(max_seconds=float(config.get('search_seconds',90)),tolerance=float(config.get('stl_tolerance',0)))
+    mode = config.get('mode', 'stl_reference')
     report=assemble(config['reference_stl'],config['source'],root/'result',settings,progress=update,
-                    cancelled=lambda:(root/'cancel.request').exists())
-    summary=dict(mode='stl_reference',status='cancelled' if report['termination']=='cancelled' else 'completed',
+                    cancelled=lambda:(root/'cancel.request').exists(), allow_extras=mode == 'stl_reference_with_extras')
+    summary=dict(mode=mode,status='cancelled' if report['termination']=='cancelled' else 'completed',
         processed=1,requested=1,failed=int(not report['saved_geometry_matched_within_tolerance']),
         warnings=int(report['assembly_plan']['status']!='sampled_sequence_found'),report=report)
     save_json(root/'summary.json',summary)

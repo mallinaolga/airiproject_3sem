@@ -8,7 +8,8 @@ from urllib.parse import quote
 
 from .reconstruction.preparation import save_json
 
-MODES=('generate','generate_and_assemble','assemble','evaluate','stl_reference')
+STL_MODES = ('stl_reference', 'stl_reference_with_extras')
+MODES = ('generate', 'generate_and_assemble', 'assemble', 'evaluate', *STL_MODES)
 RESULT_LABELS=dict(prepared='Подготовлено',error='Ошибка',basic_checks_passed='Базовые проверки пройдены',
     invalid='Базовые проверки не пройдены',incomplete_assessment='Неполная проверка',completed='Завершено',cancelled='Остановлено')
 
@@ -110,7 +111,7 @@ def write_summary(root,config,rows,status,total,started):
 
 
 def run_job(config,progress=None):
-    if config.get('mode')=='stl_reference':
+    if config.get('mode') in STL_MODES:
         from .stl_assembly.workflow import run_job as run_stl
         return run_stl(config,progress)
     from .decomposition import DecompositionSettings

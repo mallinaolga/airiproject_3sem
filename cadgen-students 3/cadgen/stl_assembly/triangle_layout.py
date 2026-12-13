@@ -67,7 +67,8 @@ def _fit_block(source, target, sample, limit):
     return matrix, maximum, float(np.sum(residuals**2))
 
 
-def recover_triangle_layout(reference_path, input_files, names, tolerance, budget, max_states):
+def recover_triangle_layout(reference_path, input_files, names, tolerance, budget, max_states,
+                            *, allow_extras=False):
     """Verify a partition of the entire reference stream, including multiplicity.
 
     Part names only associate files with output transforms. The placement and
@@ -79,7 +80,10 @@ def recover_triangle_layout(reference_path, input_files, names, tolerance, budge
     budget.check()
     target = _read_triangles(reference_path)
     inputs = {Path(path).stem: _read_triangles(path) for path in input_files}
-    if set(inputs) != set(names) or sum(map(len, inputs.values())) != len(target):
+    input_triangles = sum(map(len, inputs.values()))
+    if set(inputs) != set(names) or input_triangles < len(target):
+        return None
+    if not allow_extras and input_triangles != len(target):
         return None
     if not np.isfinite(target).all() or any(not np.isfinite(tri).all() for tri in inputs.values()):
         return None
@@ -107,8 +111,10 @@ def recover_triangle_layout(reference_path, input_files, names, tolerance, budge
     def visit(offset, remaining):
         nonlocal states
         budget.check()
-        if not remaining:
-            return [] if offset == len(target) else None
+        if offset == len(target):
+            return [] if allow_extras or not remaining else None
+        if sum(len(inputs[name]) for name in remaining) < len(target) - offset:
+            return None
         key = (offset, remaining)
         if key in failed or states >= max_states + len(inputs):
             return None
@@ -118,7 +124,7 @@ def recover_triangle_layout(reference_path, input_files, names, tolerance, budge
         exact_names = by_first_triangle.get(target[offset].tobytes(), ())
         checked = set()
         for name in exact_names:
-            if name not in remaining:
+            if name not in remaining or offset + len(inputs[name]) > len(target):
                 continue
             end = offset + len(inputs[name])
             pose = match(offset, name)
@@ -129,7 +135,7 @@ def recover_triangle_layout(reference_path, input_files, names, tolerance, budge
                     return [(name, offset, end, pose), *rest]
         options = []
         for name in remaining:
-            if name in checked:
+            if name in checked or offset + len(inputs[name]) > len(target):
                 continue
             pose = match(offset, name)
             if pose is not None:
@@ -151,7 +157,7 @@ def recover_triangle_layout(reference_path, input_files, names, tolerance, budge
               for name, start, end, pose in result}
     maximum = max(pose[1] for _, _, _, pose in result)
     rms = float(np.sqrt(sum(pose[2] for _, _, _, pose in result) / (3 * len(target))))
-    placement = dict(states=states, unresolved=[], all_parts_placed=True, reference_verified=True,
+    placement = dict(states=states, unresolved=[], all_parts_placed=len(poses) == len(inputs), reference_verified=True,
         coverage=dict(reference_surface_coverage=1., reference_surface_rms=rms, reference_surface_max=maximum),
         independent_validation=dict(checked=True, passed=True, method='complete_triangle_layout',
             reference_triangles=len(target), vertex_tolerance=limit, parts=blocks,
