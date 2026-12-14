@@ -1,2 +1,2 @@
 @echo off
-start "" "%~dp0cadgen-students 3\.venv-win\Scripts\pythonw.exe" "%~dp0main.py"
+start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0main.py"

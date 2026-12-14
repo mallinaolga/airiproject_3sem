@@ -5,13 +5,13 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parent
-PROJECT=ROOT/'cadgen-students 3'
+PROJECT=ROOT
 
 
 def main():
     # A file opened from Explorer/VS Code should use the existing CAD environment.
     worker='--job' in sys.argv
-    scripts=PROJECT/'.venv-win/Scripts'
+    scripts=PROJECT/'.venv/Scripts'
     executable=scripts/('python.exe' if worker else 'pythonw.exe')
     if not executable.exists(): executable=scripts/'python.exe'
     if executable.exists() and os.path.normcase(str(executable.resolve()))!=os.path.normcase(str(Path(sys.executable).resolve())):
@@ -20,9 +20,9 @@ def main():
         subprocess.Popen(command,cwd=str(PROJECT)); return 0
     sys.path.insert(0,str(PROJECT))
     if worker:
-        from cadgen.workbench import main as run_worker
+        from assembly.workbench import main as run_worker
         return run_worker(['--config',sys.argv[sys.argv.index('--job')+1]])
-    from cadgen.workbench_ui import launch
+    from assembly.workbench_ui import launch
     launch(PROJECT)
     return 0
 
