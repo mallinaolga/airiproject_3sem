@@ -335,3 +335,6 @@ def test_portable_demo_and_models(tmp_path, monkeypatch):
     monkeypatch.setattr(compare_models.runner, "harness", lambda *args: 0)
     assert compare_models.main() == 3
     assert sorted(seen) == sorted(models)
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert all(name.split("/")[1] in page for name in models)
+    assert "Провайдер прервал запрос" in page

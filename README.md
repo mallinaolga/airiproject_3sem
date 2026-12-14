@@ -2,6 +2,8 @@
 
 Проект генерирует CAD-модели, делит их на компоненты с соединениями и проверяет обратную сборку. Для STL в одной системе координат можно сравнить штатный алгоритм Python и действия разных моделей. Для STEP есть отдельный поиск без собранного эталона.
 
+[Отчёт первого сравнения моделей](docs/PILOT_2026-12-14.md) · [Инструкция для агентов](docs/HARNESS.md)
+
 ## Начать в VS Code
 
 Откройте корень репозитория, где лежат `main.py` и `pyproject.toml`. На настроенном компьютере это `D:\airi_pr\airiproject_3sem`. Выберите интерпретатор `.venv\Scripts\python.exe`.
@@ -11,7 +13,7 @@
 | Сгенерировать и разделить модели, собрать, оценить | [main.py](main.py) → Run Python File или двойной щелчок по [Запустить CADGen.cmd](Запустить%20CADGen.cmd) | `runs/run_…/report.html` |
 | Посмотреть сборку с лишней деталью | В окне выбрать «STL: собрать по эталону с лишними деталями», указать `data/demo/extras/reference.stl` и папку `data/demo/extras/inputs` | В каталоге результата открыть `report.html`, затем `trajectories/index.html` |
 | Сравнить Python и Assembly Agent через DeepSeek | [run_deepseek.py](run_deepseek.py) | `runs/deepseek/comparison/report.html` |
-| Сравнить несколько бесплатных моделей | [compare_models.py](compare_models.py) | `runs/models_pilot/comparison/report.html`, статусы и логи рядом |
+| Сравнить несколько бесплатных моделей | [compare_models.py](compare_models.py) | `runs/models_pilot/index.html`, статусы и логи рядом |
 
 Последние два запуска отправляют запросы в OpenCode. Для них нужны CLI, доступ к выбранным моделям и локальные данные. В [руководстве по харнессу](docs/HARNESS.md) описаны подключение, смена выборки, ограничения и метрики. Для демопримера в окне авторизация не нужна.
 
