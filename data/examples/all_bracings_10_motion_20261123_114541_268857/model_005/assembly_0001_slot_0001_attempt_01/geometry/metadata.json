@@ -1,0 +1,1413 @@
+{
+  "schema_version": 3,
+  "stage": "geometry",
+  "status": "geometry_exported",
+  "geometry_success": true,
+  "assembly_success": false,
+  "assembly_status": "not_attempted",
+  "source": {
+    "generator": "CADFactory",
+    "config": null,
+    "world_size": 225.6232910938956,
+    "requested_operations": 8,
+    "actual_operations": 2,
+    "cad": {
+      "type": "CAD",
+      "planes": [
+        {
+          "axis": 0,
+          "origin": -113
+        }
+      ],
+      "face_planes": [],
+      "cs": [
+        {
+          "type": "TwoExtrudes",
+          "op": {
+            "type": "TwoExtrudes",
+            "first": {
+              "type": "Extrude",
+              "sketch": {
+                "type": "Sketch",
+                "wires": [
+                  {
+                    "type": "circle",
+                    "outer": true,
+                    "center": [
+                      0,
+                      0
+                    ],
+                    "radius": 16
+                  }
+                ],
+                "array_pattern_sketch": null,
+                "array_pattern_n": null,
+                "array_pattern_radius": null,
+                "array_pattern_dx": null,
+                "array_pattern_dy": null,
+                "array_pattern_nx": null,
+                "array_pattern_ny": null,
+                "array_pattern_type": null,
+                "array_pattern_mode": null,
+                "array_pattern_start_angle": null,
+                "array_pattern_span": null,
+                "corner_fillet": null,
+                "corner_chamfer": null,
+                "point": [
+                  -34,
+                  -32
+                ]
+              },
+              "extent": 226,
+              "point_on_surface": true
+            },
+            "second": {
+              "type": "Extrude",
+              "sketch": {
+                "type": "Sketch",
+                "wires": [
+                  {
+                    "type": "circle",
+                    "outer": true,
+                    "center": [
+                      0,
+                      0
+                    ],
+                    "radius": 24
+                  }
+                ],
+                "array_pattern_sketch": null,
+                "array_pattern_n": null,
+                "array_pattern_radius": null,
+                "array_pattern_dx": null,
+                "array_pattern_dy": null,
+                "array_pattern_nx": null,
+                "array_pattern_ny": null,
+                "array_pattern_type": null,
+                "array_pattern_mode": null,
+                "array_pattern_start_angle": null,
+                "array_pattern_span": null,
+                "corner_fillet": null,
+                "corner_chamfer": null,
+                "point": [
+                  -51,
+                  -48
+                ]
+              },
+              "extent": 25,
+              "point_on_surface": false
+            },
+            "second_center": [
+              0,
+              0
+            ],
+            "second_normal_offset": 142
+          },
+          "plane": 0,
+          "plane_axes": null
+        },
+        {
+          "type": "Extrude",
+          "op": {
+            "type": "Extrude",
+            "sketch": {
+              "type": "Sketch",
+              "wires": [
+                {
+                  "type": "circle",
+                  "outer": true,
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "radius": 1
+                }
+              ],
+              "array_pattern_sketch": null,
+              "array_pattern_n": null,
+              "array_pattern_radius": null,
+              "array_pattern_dx": null,
+              "array_pattern_dy": null,
+              "array_pattern_nx": null,
+              "array_pattern_ny": null,
+              "array_pattern_type": null,
+              "array_pattern_mode": null,
+              "array_pattern_start_angle": null,
+              "array_pattern_span": null,
+              "corner_fillet": null,
+              "corner_chamfer": null,
+              "point": [
+                0,
+                0
+              ]
+            },
+            "extent": -3,
+            "point_on_surface": true
+          },
+          "plane": {
+            "type": "AxisWorkplane",
+            "point": [
+              75,
+              -16,
+              0
+            ],
+            "normal": "Y",
+            "xDir": "Z"
+          },
+          "plane_axes": null
+        }
+      ],
+      "world_size": 225.6232910938956,
+      "max_string_length": 12000,
+      "use_literals": true
+    },
+    "complexity": "decomposition"
+  },
+  "decomposition_settings": {
+    "min_component_size": 0.1,
+    "min_component_volume": 0.001,
+    "min_score": 0.8,
+    "min_simplicity_gain": 0.08,
+    "neck_weight": 2.0,
+    "transition_weight": 2.0,
+    "simplicity_weight": 3.0,
+    "imbalance_weight": 0.35,
+    "max_candidates": 160,
+    "max_depth": 12,
+    "max_operations": 5000,
+    "max_connection_trials": 12,
+    "max_sequence_states": 256
+  },
+  "component_id_map": {
+    "pl": "part_1",
+    "pul": "part_2",
+    "puul": "part_3",
+    "puuu": "part_4"
+  },
+  "main_component_count": 4,
+  "cut_count": 3,
+  "cuts": [
+    {
+      "node": "p",
+      "children": [
+        "pu",
+        "pl"
+      ],
+      "selected": {
+        "score": 3.685845265075758,
+        "metrics": {
+          "neck_contrast": 0.5555555555555558,
+          "area_transition": 0.5555555555555558,
+          "contour_transition": 0.5555555555555558,
+          "simplicity_gain": 0.5,
+          "face_count_gain_auxiliary": 0.18181818181818182,
+          "child_recognition": [
+            {
+              "simple": false,
+              "reason": "no_constant_section_direction_verified",
+              "ignored_bores": [],
+              "directions_tested": 3,
+              "errors": []
+            },
+            {
+              "simple": true,
+              "reason": "constant_outer_section",
+              "normal": [
+                3.3306690738754696e-16,
+                0.0,
+                1.0
+              ],
+              "extrusion_length": 142.0,
+              "reconstruction_error_volume": 0.0,
+              "tolerance_volume": 0.0011420317614329613,
+              "ignored_bores": [],
+              "errors": []
+            }
+          ],
+          "candidate_source": "brep_face_boundary",
+          "original_faces": 11,
+          "child_faces": [
+            9,
+            3
+          ],
+          "interface_area": 804.2477193189869,
+          "imbalance": 0.10393416327561579,
+          "minimum_local_dimensions": [
+            48.0,
+            32.0
+          ]
+        },
+        "plane": {
+          "origin": [
+            29.0,
+            -0.0007971217675454784,
+            -2.1279572182745866e-16
+          ],
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "cut_to_world_rotation": [
+            [
+              0.0,
+              -0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              -1.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "checks": {
+            "reconstruction_error_volume": 0.0,
+            "intersection_volume": 0.0,
+            "geometric_only": true,
+            "solid_count": 2
+          }
+        }
+      },
+      "selection_reason": "highest geometric score; fasteners not considered"
+    },
+    {
+      "node": "pu",
+      "children": [
+        "puu",
+        "pul"
+      ],
+      "selected": {
+        "score": 3.7138360771823966,
+        "metrics": {
+          "neck_contrast": 0.5555555555555554,
+          "area_transition": 0.5555555555555556,
+          "contour_transition": 0.5555555555555556,
+          "simplicity_gain": 0.5,
+          "face_count_gain_auxiliary": 0.2222222222222222,
+          "child_recognition": [
+            {
+              "simple": false,
+              "reason": "no_constant_section_direction_verified",
+              "ignored_bores": [],
+              "directions_tested": 3,
+              "errors": []
+            },
+            {
+              "simple": true,
+              "reason": "constant_outer_section",
+              "normal": [
+                3.3306690738754696e-16,
+                -0.0,
+                1.0
+              ],
+              "extrusion_length": 25.000000000000018,
+              "reconstruction_error_volume": 0.0,
+              "tolerance_volume": 0.0004523893421169302,
+              "ignored_bores": [],
+              "errors": []
+            }
+          ],
+          "candidate_source": "brep_face_boundary",
+          "original_faces": 9,
+          "child_faces": [
+            7,
+            3
+          ],
+          "interface_area": 804.2477193189877,
+          "imbalance": 0.023960414399500956,
+          "minimum_local_dimensions": [
+            32.000000200000024,
+            25.000000000000014
+          ]
+        },
+        "plane": {
+          "origin": [
+            54.0,
+            -0.0017791589297882697,
+            -9.440147594293008e-15
+          ],
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "cut_to_world_rotation": [
+            [
+              0.0,
+              -0.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              -1.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "checks": {
+            "reconstruction_error_volume": 0.0,
+            "intersection_volume": 0.0,
+            "geometric_only": true,
+            "solid_count": 2
+          }
+        }
+      },
+      "selection_reason": "highest geometric score; fasteners not considered"
+    },
+    {
+      "node": "puu",
+      "children": [
+        "puuu",
+        "puul"
+      ],
+      "selected": {
+        "score": 4.019547138185518,
+        "metrics": {
+          "neck_contrast": 0.3692917815419676,
+          "area_transition": 0.8672484021483999,
+          "contour_transition": 1.0654122478980372,
+          "simplicity_gain": 0.5,
+          "face_count_gain_auxiliary": 0.0,
+          "child_recognition": [
+            {
+              "simple": true,
+              "reason": "constant_outer_section",
+              "normal": [
+                -2.2204460492503126e-16,
+                1.0,
+                -0.0
+              ],
+              "extrusion_length": 59.00000000000014,
+              "reconstruction_error_volume": 0.0,
+              "tolerance_volume": 0.00047450610464526714,
+              "ignored_bores": [],
+              "errors": []
+            },
+            {
+              "simple": false,
+              "reason": "no_constant_section_direction_verified",
+              "ignored_bores": [],
+              "directions_tested": 5,
+              "errors": []
+            }
+          ],
+          "candidate_source": "brep_face_boundary",
+          "original_faces": 7,
+          "child_faces": [
+            5,
+            7
+          ],
+          "interface_area": 14.925833946507026,
+          "imbalance": 0.9996026305556913,
+          "minimum_local_dimensions": [
+            31.999500000000005,
+            2.0000002000000006
+          ]
+        },
+        "plane": {
+          "origin": [
+            83.49831207092696,
+            -15.999500000000003,
+            -2.8149292714688584e-14
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "cut_to_world_rotation": [
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "checks": {
+            "reconstruction_error_volume": 0.0,
+            "intersection_volume": 0.0,
+            "geometric_only": true,
+            "solid_count": 2
+          }
+        }
+      },
+      "selection_reason": "highest geometric score; fasteners not considered"
+    }
+  ],
+  "stopping_conditions": {
+    "part_4": {
+      "reason": "no_meaningful_splits",
+      "analysis": {
+        "reason": "constant_outer_section",
+        "recognition": {
+          "simple": true,
+          "reason": "constant_outer_section",
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "extrusion_length": 59.000000000000114,
+          "reconstruction_error_volume": 0.0,
+          "tolerance_volume": 0.00047450610464526714,
+          "ignored_bores": [],
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "truncated": false
+      }
+    },
+    "part_3": {
+      "reason": "unresolved_geometry",
+      "analysis": {
+        "reason": "unresolved_geometry",
+        "recognition": {
+          "simple": false,
+          "reason": "no_constant_section_direction_verified",
+          "ignored_bores": [],
+          "directions_tested": 5,
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "meaningful_candidates": 0,
+        "truncated": false,
+        "errors": [],
+        "rejected_geometric_candidates": {
+          "insufficient_axial_size": 6
+        },
+        "proposed_planes": [
+          {
+            "origin": [
+              -113.0,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -166.99999989999998,
+              226.00000010000002
+            ]
+          },
+          {
+            "origin": [
+              29.0,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -24.99999989999997,
+              84.00000010000004
+            ]
+          },
+          {
+            "origin": [
+              54.0,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              1.0000003314303285e-07,
+              59.00000010000004
+            ]
+          },
+          {
+            "origin": [
+              113.00000000000003,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              59.00000010000006,
+              1.000000082740371e-07
+            ]
+          },
+          {
+            "origin": [
+              75.00448482044399,
+              -18.99950000000001,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              1.0000000050247593e-07,
+              3.0000001000000163
+            ]
+          },
+          {
+            "origin": [
+              75.00448482044399,
+              -15.999500000000005,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              3.000000100000004,
+              1.000000124928846e-07
+            ]
+          }
+        ],
+        "plane_family": "verified construction-axis boundaries with B-rep fallback",
+        "construction_axis_priority_used": false
+      }
+    },
+    "part_2": {
+      "reason": "no_meaningful_splits",
+      "analysis": {
+        "reason": "constant_outer_section",
+        "recognition": {
+          "simple": true,
+          "reason": "constant_outer_section",
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "extrusion_length": 25.000000000000014,
+          "reconstruction_error_volume": 0.0,
+          "tolerance_volume": 0.0004523893421169302,
+          "ignored_bores": [],
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "truncated": false
+      }
+    },
+    "part_1": {
+      "reason": "no_meaningful_splits",
+      "analysis": {
+        "reason": "constant_outer_section",
+        "recognition": {
+          "simple": true,
+          "reason": "constant_outer_section",
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "extrusion_length": 142.0,
+          "reconstruction_error_volume": 0.0,
+          "tolerance_volume": 0.0011420317614329616,
+          "ignored_bores": [],
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "truncated": false
+      }
+    }
+  },
+  "checks": {
+    "geometric_analyses": {
+      "p": {
+        "reason": "section_boundaries",
+        "recognition": {
+          "simple": false,
+          "reason": "no_constant_section_direction_verified",
+          "ignored_bores": [],
+          "directions_tested": 3,
+          "errors": []
+        },
+        "sampled_candidates": 2,
+        "meaningful_candidates": 2,
+        "truncated": false,
+        "errors": [],
+        "rejected_geometric_candidates": {
+          "insufficient_axial_size": 2
+        },
+        "proposed_planes": [
+          {
+            "origin": [
+              -113.0,
+              -0.0007971217675454784,
+              -2.1279572182745866e-16
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              0.0,
+              226.0000001
+            ]
+          },
+          {
+            "origin": [
+              29.0,
+              -0.0007971217675454784,
+              -2.1279572182745866e-16
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "contour_transition": 0.5555555555555558,
+            "status": "eligible",
+            "score": 3.685845265075758,
+            "child_count": 2
+          },
+          {
+            "origin": [
+              54.0,
+              -0.0007971217675454784,
+              -2.1279572182745866e-16
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "contour_transition": 0.5555555555555558,
+            "status": "eligible",
+            "score": 2.032791012684992,
+            "child_count": 2
+          },
+          {
+            "origin": [
+              113.0,
+              -0.0007971217675454784,
+              -2.1279572182745866e-16
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              226.0,
+              9.999999406318238e-08
+            ]
+          }
+        ],
+        "plane_family": "verified construction-axis boundaries with B-rep fallback",
+        "construction_axis_priority_used": true
+      },
+      "pu": {
+        "reason": "section_boundaries",
+        "recognition": {
+          "simple": false,
+          "reason": "no_constant_section_direction_verified",
+          "ignored_bores": [],
+          "directions_tested": 3,
+          "errors": []
+        },
+        "sampled_candidates": 1,
+        "meaningful_candidates": 1,
+        "truncated": false,
+        "errors": [],
+        "rejected_geometric_candidates": {
+          "insufficient_axial_size": 3
+        },
+        "proposed_planes": [
+          {
+            "origin": [
+              -113.0,
+              -0.0017791589297882697,
+              -9.440147594293008e-15
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -142.0,
+              226.0000001
+            ]
+          },
+          {
+            "origin": [
+              29.0,
+              -0.0017791589297882697,
+              -9.440147594293008e-15
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              7.105427357601002e-15,
+              84.00000010000001
+            ]
+          },
+          {
+            "origin": [
+              54.0,
+              -0.0017791589297882697,
+              -9.440147594293008e-15
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "contour_transition": 0.5555555555555556,
+            "status": "eligible",
+            "score": 3.7138360771823966,
+            "child_count": 2
+          },
+          {
+            "origin": [
+              113.0,
+              -0.0017791589297882697,
+              -9.440147594293008e-15
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              84.0,
+              1.000000082740371e-07
+            ]
+          }
+        ],
+        "plane_family": "verified construction-axis boundaries with B-rep fallback",
+        "construction_axis_priority_used": true
+      },
+      "puu": {
+        "reason": "section_boundaries",
+        "recognition": {
+          "simple": false,
+          "reason": "no_constant_section_direction_verified",
+          "ignored_bores": [],
+          "directions_tested": 3,
+          "errors": []
+        },
+        "sampled_candidates": 1,
+        "meaningful_candidates": 1,
+        "truncated": false,
+        "errors": [],
+        "rejected_geometric_candidates": {
+          "insufficient_axial_size": 5
+        },
+        "proposed_planes": [
+          {
+            "origin": [
+              -112.99999999999999,
+              -0.0034750541227056096,
+              -2.8149292714688584e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -166.99999989999998,
+              226.0000001
+            ]
+          },
+          {
+            "origin": [
+              29.0,
+              -0.0034750541227056096,
+              -2.8149292714688584e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -24.99999989999999,
+              84.00000010000002
+            ]
+          },
+          {
+            "origin": [
+              54.0,
+              -0.0034750541227056096,
+              -2.8149292714688584e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              1.0000000472132342e-07,
+              59.00000010000002
+            ]
+          },
+          {
+            "origin": [
+              113.0,
+              -0.0034750541227056096,
+              -2.8149292714688584e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              59.00000010000001,
+              1.0000001893217814e-07
+            ]
+          },
+          {
+            "origin": [
+              83.49831207092696,
+              -18.999500000000005,
+              -2.8149292714688584e-14
+            ],
+            "normal": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              1.0000000116860974e-07,
+              34.999500100000006
+            ]
+          },
+          {
+            "origin": [
+              83.49831207092696,
+              -15.999500000000003,
+              -2.8149292714688584e-14
+            ],
+            "normal": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "contour_transition": 1.0654122478980372,
+            "status": "eligible",
+            "score": 4.019547138185518,
+            "child_count": 2
+          }
+        ],
+        "plane_family": "verified construction-axis boundaries with B-rep fallback",
+        "construction_axis_priority_used": false
+      },
+      "part_4": {
+        "reason": "constant_outer_section",
+        "recognition": {
+          "simple": true,
+          "reason": "constant_outer_section",
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "extrusion_length": 59.000000000000114,
+          "reconstruction_error_volume": 0.0,
+          "tolerance_volume": 0.00047450610464526714,
+          "ignored_bores": [],
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "truncated": false
+      },
+      "part_3": {
+        "reason": "unresolved_geometry",
+        "recognition": {
+          "simple": false,
+          "reason": "no_constant_section_direction_verified",
+          "ignored_bores": [],
+          "directions_tested": 5,
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "meaningful_candidates": 0,
+        "truncated": false,
+        "errors": [],
+        "rejected_geometric_candidates": {
+          "insufficient_axial_size": 6
+        },
+        "proposed_planes": [
+          {
+            "origin": [
+              -113.0,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -166.99999989999998,
+              226.00000010000002
+            ]
+          },
+          {
+            "origin": [
+              29.0,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "cadgen_history_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              -24.99999989999997,
+              84.00000010000004
+            ]
+          },
+          {
+            "origin": [
+              54.0,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              1.0000003314303285e-07,
+              59.00000010000004
+            ]
+          },
+          {
+            "origin": [
+              113.00000000000003,
+              -17.498735448490116,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              59.00000010000006,
+              1.000000082740371e-07
+            ]
+          },
+          {
+            "origin": [
+              75.00448482044399,
+              -18.99950000000001,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              1.0000000050247593e-07,
+              3.0000001000000163
+            ]
+          },
+          {
+            "origin": [
+              75.00448482044399,
+              -15.999500000000005,
+              -5.605813456844977e-14
+            ],
+            "normal": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "source": "brep_face_boundary",
+            "status": "rejected",
+            "reason": "geometric_minimum_size",
+            "axial_depths": [
+              3.000000100000004,
+              1.000000124928846e-07
+            ]
+          }
+        ],
+        "plane_family": "verified construction-axis boundaries with B-rep fallback",
+        "construction_axis_priority_used": false
+      },
+      "part_2": {
+        "reason": "constant_outer_section",
+        "recognition": {
+          "simple": true,
+          "reason": "constant_outer_section",
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "extrusion_length": 25.000000000000014,
+          "reconstruction_error_volume": 0.0,
+          "tolerance_volume": 0.0004523893421169302,
+          "ignored_bores": [],
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "truncated": false
+      },
+      "part_1": {
+        "reason": "constant_outer_section",
+        "recognition": {
+          "simple": true,
+          "reason": "constant_outer_section",
+          "normal": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "extrusion_length": 142.0,
+          "reconstruction_error_volume": 0.0,
+          "tolerance_volume": 0.0011420317614329616,
+          "ignored_bores": [],
+          "errors": []
+        },
+        "sampled_candidates": 0,
+        "truncated": false
+      }
+    },
+    "budget": {
+      "cad_operations": 105,
+      "maximum": 5000
+    },
+    "geometry_merges": [],
+    "merge_rejections": [
+      {
+        "components": [
+          "part_1",
+          "part_2"
+        ],
+        "reason": "union is not a verified constant extrusion"
+      },
+      {
+        "components": [
+          "part_2",
+          "part_4"
+        ],
+        "reason": "union is not a verified constant extrusion"
+      },
+      {
+        "components": [
+          "part_3",
+          "part_4"
+        ],
+        "reason": "union is not a verified constant extrusion"
+      },
+      {
+        "components": [
+          "part_2",
+          "part_3"
+        ],
+        "reason": "union is not a verified constant extrusion"
+      }
+    ],
+    "merge_budget": {
+      "operations": 37,
+      "maximum": 5000,
+      "truncated": false
+    },
+    "geometric_merge_independent_of_assembly": true,
+    "raw_reconstruction_error_volume": 0.0,
+    "raw_intersection_volumes": {
+      "pl/pul": 0.0,
+      "pl/puul": 0.0,
+      "pl/puuu": 0.0,
+      "pul/puul": 0.0,
+      "pul/puuu": 0.0,
+      "puul/puuu": 0.0
+    },
+    "geometric_partition_valid": true,
+    "classification_budget": {
+      "operations": 0,
+      "maximum": 5000,
+      "scope": "classification only; geometric leaves unchanged"
+    },
+    "geometry_independent_of_fasteners": true,
+    "all_leaves_constant_section": false,
+    "unresolved_geometry_components": [
+      "part_3"
+    ],
+    "geometry_limits": [],
+    "decomposition_complete_within_search": true,
+    "exhaustive_geometric_search": false,
+    "history_analysis": {
+      "operations": 3,
+      "unsupported": [],
+      "trusted_without_brep_verification": false
+    },
+    "step_placements_verified": true,
+    "all_stl_readable": true
+  },
+  "raw_components": [
+    {
+      "name": "part_1",
+      "step": "part_1.step",
+      "stl": "part_1.stl",
+      "volume": 114203.17614329615,
+      "rotation_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "translation": [
+        -42.0,
+        -3.312953358344471e-15,
+        -6.664966407415481e-15
+      ],
+      "exploded_translation": [
+        76.89967840072667,
+        29.899678400726664,
+        3.1049962092858967e-15
+      ]
+    },
+    {
+      "name": "part_2",
+      "step": "part_2.step",
+      "stl": "part_2.stl",
+      "volume": 45238.93421169302,
+      "rotation_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "translation": [
+        41.5,
+        -6.111691050128808e-15,
+        -2.757183370505345e-14
+      ],
+      "exploded_translation": [
+        189.19903530218005,
+        29.89967840072666,
+        8.498757253505575e-16
+      ]
+    },
+    {
+      "name": "part_3",
+      "step": "part_3.step",
+      "stl": "part_3.stl",
+      "volume": 9.429584870581088,
+      "rotation_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "translation": [
+        75.00448482044399,
+        -17.498735448490116,
+        -5.605813456844977e-14
+      ],
+      "exploded_translation": [
+        180.70352012262407,
+        81.6995497536899,
+        -1.2204325095756088e-14
+      ]
+    },
+    {
+      "name": "part_4",
+      "step": "part_4.step",
+      "stl": "part_4.stl",
+      "volume": 47450.61046452671,
+      "rotation_matrix": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "translation": [
+        83.49999999999997,
+        1.6776012695138736e-06,
+        -5.826824705356885e-14
+      ],
+      "exploded_translation": [
+        76.89967840072667,
+        81.69853687978129,
+        -8.530255550361837e-15
+      ]
+    }
+  ],
+  "stl_exports": {
+    "original.stl": {
+      "bytes": 100884,
+      "triangles": 2016
+    },
+    "part_1.stl": {
+      "bytes": 16684,
+      "triangles": 332
+    },
+    "part_2.stl": {
+      "bytes": 16684,
+      "triangles": 332
+    },
+    "part_3.stl": {
+      "bytes": 17984,
+      "triangles": 358
+    },
+    "part_4.stl": {
+      "bytes": 16884,
+      "triangles": 336
+    },
+    "geometric_partition.stl": {
+      "bytes": 67984,
+      "triangles": 1358
+    },
+    "split_exploded.stl": {
+      "bytes": 67984,
+      "triangles": 1358
+    }
+  }
+}

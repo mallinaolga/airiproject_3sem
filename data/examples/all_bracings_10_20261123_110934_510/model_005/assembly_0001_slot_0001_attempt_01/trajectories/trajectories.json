@@ -1,0 +1,207 @@
+{
+  "status": "sampled_clear",
+  "units": "mm",
+  "coordinate_frame": "source_world",
+  "continuous_path_proven": false,
+  "annotations_are_components": false,
+  "steps": [
+    {
+      "step": 1,
+      "moving_component": "part_2",
+      "installed_components": [
+        "part_4"
+      ],
+      "status": "sampled_clear",
+      "start_translation": [
+        1.0793980595107441e-13,
+        -0.0,
+        -194.44706794388094
+      ],
+      "final_translation": [
+        0,
+        0,
+        0
+      ],
+      "anchor_world": [
+        54.0,
+        1.6776013183061877e-06,
+        -1.1151982934655455e-13
+      ],
+      "dash_count": 24,
+      "action": "linear_insertion",
+      "checked_positions": 23,
+      "distances": [
+        194.44706794388094,
+        182.29412619738838,
+        170.14118445089582,
+        157.98824270440326,
+        145.8353009579107,
+        133.68235921141815,
+        121.52941746492559,
+        109.37647571843303,
+        97.22353397194047,
+        85.07059222544791,
+        72.91765047895535,
+        60.76470873246279,
+        48.611766985970235,
+        36.458825239477676,
+        24.305883492985117,
+        12.152941746492559,
+        9.722353397194048,
+        3.8889413588776187,
+        1.9444706794388094,
+        0.9722353397194047,
+        0.19444706794388095,
+        0.019444706794388096,
+        0.0
+      ],
+      "step_file": "assembly_001_1-2.step",
+      "stl_file": "assembly_001_1-2.stl"
+    },
+    {
+      "step": 2,
+      "moving_component": "part_3",
+      "installed_components": [
+        "part_4",
+        "part_2"
+      ],
+      "status": "sampled_clear",
+      "start_translation": [
+        207.0506013743869,
+        4.5974468981665884e-14,
+        1.149361724541647e-13
+      ],
+      "final_translation": [
+        0,
+        0,
+        0
+      ],
+      "anchor_world": [
+        54.0,
+        -15.999735294117638,
+        0.02529802363811149
+      ],
+      "dash_count": 24,
+      "action": "linear_insertion",
+      "checked_positions": 23,
+      "distances": [
+        207.0506013743869,
+        194.1099387884877,
+        181.16927620258855,
+        168.22861361668936,
+        155.28795103079017,
+        142.347288444891,
+        129.40662585899182,
+        116.46596327309263,
+        103.52530068719345,
+        90.58463810129427,
+        77.64397551539508,
+        64.70331292949591,
+        51.762650343596725,
+        38.82198775769754,
+        25.881325171798363,
+        12.940662585899181,
+        10.352530068719346,
+        4.141012027487738,
+        2.070506013743869,
+        1.0352530068719346,
+        0.2070506013743869,
+        0.02070506013743869,
+        0.0
+      ],
+      "step_file": "assembly_002_2-3.step",
+      "stl_file": "assembly_002_2-3.stl"
+    },
+    {
+      "step": 3,
+      "moving_component": "part_1",
+      "installed_components": [
+        "part_4",
+        "part_2",
+        "part_3"
+      ],
+      "status": "sampled_clear",
+      "start_translation": [
+        -314.96269077844346,
+        -0.0,
+        -1.0490364936003643e-13
+      ],
+      "final_translation": [
+        0,
+        0,
+        0
+      ],
+      "anchor_world": [
+        29.000000000000004,
+        2.842170943040401e-14,
+        -5.6565863104651707e-14
+      ],
+      "dash_count": 24,
+      "action": "linear_insertion",
+      "checked_positions": 23,
+      "distances": [
+        314.96269077844346,
+        295.27752260479076,
+        275.592354431138,
+        255.9071862574853,
+        236.2220180838326,
+        216.53684991017988,
+        196.85168173652715,
+        177.16651356287446,
+        157.48134538922173,
+        137.796177215569,
+        118.1110090419163,
+        98.42584086826358,
+        78.74067269461086,
+        59.05550452095815,
+        39.37033634730543,
+        19.685168173652716,
+        15.748134538922173,
+        6.2992538155688695,
+        3.1496269077844348,
+        1.5748134538922174,
+        0.31496269077844347,
+        0.03149626907784435,
+        0.0
+      ],
+      "step_file": "assembly_003_3-4.step",
+      "stl_file": "assembly_003_3-4.stl"
+    }
+  ],
+  "reason": null,
+  "planning": {
+    "states_explored": 3,
+    "state_limit": 256,
+    "trials": [
+      {
+        "moving": "pl",
+        "stationary": [
+          "pul",
+          "puul",
+          "puuu"
+        ],
+        "status": "sampled_clear"
+      },
+      {
+        "moving": "puul",
+        "stationary": [
+          "pul",
+          "puuu"
+        ],
+        "status": "sampled_clear"
+      },
+      {
+        "moving": "pul",
+        "stationary": [
+          "puuu"
+        ],
+        "status": "sampled_clear"
+      }
+    ],
+    "continuous_path_proven": false,
+    "technical_limit_reached": false
+  },
+  "base_component": "part_4",
+  "note": "Dashed line: sampled linear installation; continuous clearance is not proven.",
+  "export_complete": true
+}
