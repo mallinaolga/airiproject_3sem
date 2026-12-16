@@ -16,11 +16,15 @@ import numpy as np
 from assembly.stl_assembly import Settings
 from assembly.stl_assembly.geometry import SearchLimit, load_stl
 from .agent import PROMPT, solve_agent
+from .cloud import MODELS
+from .compact import PROMPT as COMPACT_PROMPT
+from .codex_cli import CODEX_MODEL, EFFORT
 from .dataset import digest, file_hash, load_manifest, prepare, read, verify_files, write
 from .direct import PROMPT as DIRECT_PROMPT, solve_direct
 from .judge import evaluate
 from .protocol import INSTRUCTIONS, InvalidAnswer, decode, observation
 from .report import compare
+from .refinement import instructions as refine_prompt
 from .solvers import DEFAULT_MODEL, ProviderUnavailable, opencode_answer, python_answer
 
 
@@ -125,12 +129,49 @@ def next_attempt(timestamp):
     return f"Следующая попытка с {retry:%d.%m.%Y %H:%M:%S} МСК. Для продолжения укажите --resume."
 
 
+def fingerprints():
+    package = Path(__file__).parent
+    modules = [package / "worker.mjs", *package.glob("*.py"), *(package.parent / "stl_assembly").glob("*.py")]
+    code = digest({p.relative_to(package.parent).as_posix(): file_hash(p) for p in modules})
+    judge_modules = ("judge.py", "protocol.py", "dataset.py", "geometry.py", "validation.py", "triangle_layout.py", "subset.py")
+    judge_code = digest({p.name: file_hash(p) for p in modules if p.name in judge_modules})
+    return code, judge_code
+
+
 def run(args):
+    steps = run_steps(args)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as finished:
+            return finished.value
+
+
+def run_steps(args):
+    """Yield after each persisted trial, including cached trials, for Arena scheduling."""
     manifest = load_manifest(args.manifest)
     if manifest["schema"] != 1 or not manifest["cases"]:
         raise ValueError("Пустой или несовместимый манифест")
     agent_prompt = {"agent": PROMPT, "direct": DIRECT_PROMPT}.get(args.solver)
-    online_solver = args.solver == "opencode" or agent_prompt is not None
+    if args.compact:
+        if args.solver != "direct":
+            raise ValueError("--compact используется только в Assembly Agent")
+        agent_prompt = COMPACT_PROMPT
+    local = args.local_port is not None
+    if args.refine:
+        if not local or args.solver != "direct":
+            raise ValueError("--refine доступен локальному Assembly Agent через --local-port")
+        agent_prompt = refine_prompt(agent_prompt)
+    if args.model.startswith("codex/") and (local or args.solver != "direct" or args.model != CODEX_MODEL):
+        raise ValueError("Для Codex выберите codex/gpt-6-luna, --solver direct и --online")
+    if not local and args.model.startswith(("groq/", "cloudflare/")):
+        if args.solver != "direct" or args.model not in MODELS:
+            raise ValueError("Для Groq и Cloudflare выберите зарегистрированную модель и --solver direct")
+    if local and (args.online or args.solver != "direct" or args.local_port > 65535):
+        raise ValueError("--local-port 1..65535 доступен только для direct без --online")
+    if local and (not args.model or args.model.startswith("opencode/")):
+        raise ValueError("Укажите --model с локальным идентификатором LM Studio")
+    online_solver = not local and (args.solver == "opencode" or agent_prompt is not None)
     if online_solver and not args.online:
         raise ValueError("Сетевой запуск требует --online")
     if args.online and not online_solver:
@@ -144,17 +185,14 @@ def run(args):
         raise ValueError("Укажите --answers с ответами по идентификаторам заданий")
     settings = Settings(max_seconds=args.seconds, path_steps=args.steps, tolerance=args.tolerance)
     settings.validate()
-    package = Path(__file__).parent
-    modules = [package / "worker.mjs", *package.glob("*.py"), *(package.parent / "stl_assembly").glob("*.py")]
-    code = digest({p.relative_to(package.parent).as_posix(): file_hash(p) for p in modules})
-    judge_modules = ("judge.py", "protocol.py", "dataset.py", "geometry.py", "validation.py", "triangle_layout.py", "subset.py")
-    judge_code = digest({p.name: file_hash(p) for p in modules if p.name in judge_modules})
+    code, judge_code = fingerprints()
     protocol = dict(manifest=digest(manifest), metric=args.metric, repeats=args.repeats,
                     seconds=args.seconds, judge_seconds=args.judge_seconds, tolerance=args.tolerance,
                     steps=args.steps, choices=args.choices, max_bytes=args.max_bytes,
                     prompt=digest(INSTRUCTIONS), judge_code=judge_code, version=1)
     config = dict(protocol=protocol, solver=args.solver, settings=asdict(settings), code=code,
-                  model=args.model if online_solver else None,
+                  model=args.model if online_solver or local else None,
+                  local_port=args.local_port,
                   rounds=args.rounds if agent_prompt is not None else None,
                   code_seconds=args.code_seconds if args.solver in ("agent", "program") else None,
                   agent_prompt=digest([agent_prompt, args.prompt_text]) if agent_prompt is not None else None,
@@ -162,6 +200,11 @@ def run(args):
                   answers=str(args.answers.resolve()) if args.solver == "replay" else None,
                   dependencies={name: version(name) for name in ("numpy", "scipy", "trimesh", "rtree")},
                   python=sys.version.split()[0])
+    if args.solver == "direct":
+        config["compact"] = args.compact
+        config["refine"] = args.refine
+    if args.model == CODEX_MODEL:
+        config["codex"] = {"auth": "chatgpt", "reasoning_effort": EFFORT, "speed": "standard"}
     root = args.out.resolve()
     if args.resume:
         if read(root / "config.json") != config:
@@ -202,6 +245,7 @@ def run(args):
             if args.solver == "export" and row["status"] != "prepared":
                 export_errors += 1
             print(f"{complete}/{total} {case['name']} {row['status']}", flush=True)
+            yield key
     if args.solver == "export":
         return 2 if export_errors else 0
     compare([root], root)
@@ -211,7 +255,7 @@ def run(args):
     return 0
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Сравнение решений сборки STL")
     commands = parser.add_subparsers(dest="action", required=True)
     p = commands.add_parser("prepare", help="Зафиксировать выборку и хеши STL")
@@ -229,6 +273,9 @@ def main():
     p.add_argument("--code-seconds", type=positive, default=20, help="Бюджет одного запуска Python в изоляции")
     p.add_argument("--program", type=Path, help="Локальный скрипт для автономной проверки")
     p.add_argument("--prompt", type=Path, help="Дополнительные инструкции агенту, UTF-8")
+    p.add_argument("--local-port", type=positive, help="Локальный LM Studio на 127.0.0.1, только direct")
+    p.add_argument("--refine", action="store_true", help="Повторять попытки локального агента при несовпадении геометрии")
+    p.add_argument("--compact", action="store_true", help="Краткая сводка и кандидаты граней для Assembly Agent")
     p.add_argument("--online", action="store_true")
     p.add_argument("--answers", type=Path)
     p.add_argument("--metric", choices=["triangles", "surface"], default="triangles")
@@ -243,7 +290,11 @@ def main():
     p = commands.add_parser("compare", help="Сопоставить результаты одних и тех же задач")
     p.add_argument("runs", type=Path, nargs="+")
     p.add_argument("--out", type=Path, required=True)
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
     if args.action == "prepare":
         manifest = prepare(args.root, args.mode, args.seed, args.limit)
         args.out.parent.mkdir(parents=True, exist_ok=True)

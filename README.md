@@ -4,6 +4,10 @@
 
 [Отчёт первого сравнения моделей](docs/PILOT_2026-12-14.md) · [Инструкция для агентов](docs/HARNESS.md)
 
+## AIRI Arena
+
+[Запустить Арену.cmd](Запустить%20Арену.cmd) открывает локальное сравнение STL в браузере. [Инструкция для Арены](docs/ARENA.md) описывает установку, запуск агентов и 3D-просмотр.
+
 ## Начать в VS Code
 
 Откройте корень репозитория, где лежат `main.py` и `pyproject.toml`. На настроенном компьютере это `D:\airi_pr\airiproject_3sem`. Выберите интерпретатор `.venv\Scripts\python.exe`.
@@ -12,6 +16,7 @@
 |---|---|---|
 | Сгенерировать и разделить модели, собрать, оценить | [main.py](main.py) → Run Python File или двойной щелчок по [Запустить CADGen.cmd](Запустить%20CADGen.cmd) | `runs/run_…/report.html` |
 | Посмотреть сборку с лишней деталью | В окне выбрать «STL: собрать по эталону с лишними деталями», указать `data/demo/extras/reference.stl` и папку `data/demo/extras/inputs` | В каталоге результата открыть `report.html`, затем `trajectories/index.html` |
+| [Локальная Qwen](docs/LOCAL_QWEN.md) и Python без облака | [Запустить Qwen.cmd](Запустить%20Qwen.cmd) или [run_qwen.py](run_qwen.py) | `runs/qwen/<запуск>/comparison/submissions.html` и `report.html` |
 | Сравнить Python и Assembly Agent через DeepSeek | [run_deepseek.py](run_deepseek.py) | `runs/deepseek/comparison/report.html` |
 | Сравнить несколько бесплатных моделей | [compare_models.py](compare_models.py) | `runs/models_pilot/index.html`, статусы и логи рядом |
 

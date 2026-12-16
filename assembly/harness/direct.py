@@ -7,9 +7,13 @@ import numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
-from assembly.stl_assembly.geometry import MeshQuery, collision, rigid_fit, transform
+from assembly.stl_assembly.geometry import MeshQuery, SearchLimit, collision, rigid_fit, transform
 from assembly.stl_assembly.triangle_layout import _edge_lengths
-from .dataset import write
+from . import compact, refinement
+from .cloud import MODELS, cloud_answer
+from .codex_cli import CODEX_MODEL, codex_answer
+from .dataset import read, write
+from .local import ContextLimit, local_answer
 from .protocol import InvalidAnswer, decode, numeric, pose_matrix, unique_object
 from .solvers import opencode_answer, record_usage
 
@@ -39,6 +43,10 @@ Each placement gives approximate nearest reference vertex and triangle center di
 Submit placed parts only. List ALL unplaced IDs as extras, permitted only if allow_extras.
 Give installation order (base first) and inward XYZ directions for every subsequent part.
 Omit order and directions together if unknown. A valid finish ends the task.
+align already sets the pose. Do not follow it with place. Check feedback first.
+Never repeat an identical inspection. After inspecting, align using the returned IDs.
+If allow_extras is false, extras MUST be []. Installed IDs must never be in extras.
+On your last turn include finish after any remaining edits, even if unsure of the path.
 Examples are syntax only. Never copy example values without measuring."""
 
 
@@ -190,6 +198,22 @@ def actions(text):
 
 
 def solve_direct(args, target, parts, tolerance, extras, folder, row, started):
+    repair = refinement.Refinement(args.metric, row) if getattr(args, "refine", False) else None
+    try:
+        submitted = _play(args, target, parts, tolerance, extras, folder, row, started, repair)
+    except subprocess.TimeoutExpired:
+        if repair is None or repair.best is None:
+            raise
+        # The provider may have processed part of the unfinished request.
+        row.update(refine_stop="timeout", usage_incomplete=True)
+        return repair.best
+    if repair is not None and submitted is None and repair.best is not None:
+        row["refine_stop"] = row.get("status", "input_limit")
+        return repair.best
+    return submitted
+
+
+def _play(args, target, parts, tolerance, extras, folder, row, started, repair):
     def remaining():
         seconds = args.seconds - (time.perf_counter() - started)
         if seconds <= 0:
@@ -198,28 +222,78 @@ def solve_direct(args, target, parts, tolerance, extras, folder, row, started):
 
     table = Table(target, parts, tolerance, extras, args.choices)
     history = []
+    brief = getattr(args,"compact",False)
+    ids = compact.candidates(table) if brief else None
+    replay = getattr(args,"resume",False) and (folder / "interrupted.json").is_file()
+    reason = "missing_finish"
     row.update(agent_rounds=0, actions=0, action_errors=0, usage={}, task_bytes=0)
     for turn in range(1, args.rounds+1):
         turn_dir = folder / f"turn_{turn:02d}"
         turn_dir.mkdir(exist_ok=True)
         task = turn_dir / "task.json"
-        request = dict(instructions=PROMPT, additional_instructions=args.prompt_text,
-                       turn=turn, turns_left_including_this=args.rounds-turn+1,
-                       current=table.view(), history=history)
-        task.write_text(json.dumps(request, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
-                        encoding="utf-8")
+        if brief:
+            request = compact.observation(table,ids,history,turn,args.rounds,args.prompt_text)
+        else:
+            request = dict(instructions=PROMPT, additional_instructions=args.prompt_text,
+                           turn=turn, turns_left_including_this=args.rounds-turn+1,
+                           current=table.view(), history=history)
+        if repair is not None:
+            request["instructions"] = refinement.instructions(request["instructions"])
+            hints = repair.hints(table)
+            if hints:
+                request["repair"] = hints
+            if repair.report is not None and not brief:
+                # The correction summary replaces stale, often very large observations.
+                request["history"] = history[-1:]
+        payload=json.dumps(request, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        saved = turn_dir / "actions.json"
+        replay = replay and saved.is_file() and task.is_file() and task.read_text(encoding="utf-8")==payload
+        if not replay:
+            task.write_text(payload,encoding="utf-8")
         size = task.stat().st_size
         if size > args.max_bytes:
             row["status"] = "input_limit"
             return None
         row["task_bytes"] += size
         row["agent_rounds"] = turn
-        reply, usage = opencode_answer(args.model, turn_dir, remaining(), args.online,
-                                      instruction="Operate the assembly table. Return only JSON actions.")
+        if replay:
+            # Restore the table, not a second paid request. The config and file hashes
+            # have already been checked by the harness. New observations must match.
+            cached = read(saved)
+            commands = [event["action"] for event in cached if "action" in event]
+            reply = ""
+            usage = read(turn_dir/"usage.json") if (turn_dir/"usage.json").exists() else {}
+            row["replayed_rounds"] = turn
+        elif not args.local_port and args.model in (*MODELS, CODEX_MODEL):
+            transport = codex_answer if args.model == CODEX_MODEL else cloud_answer
+            reply, usage = transport(args.model, request, remaining(), online=args.online)
+        elif args.local_port:
+            try:
+                reply, usage = local_answer(args.model, args.local_port, request, remaining())
+            except ContextLimit:
+                row.update(status="input_limit", error="lmstudio_context_limit")
+                return None
+        else:
+            reply, usage = opencode_answer(args.model, turn_dir, remaining(), args.online,
+                                           instruction="Operate the assembly table. Return only JSON actions.")
+        if not replay:
+            write(turn_dir / "usage.json", usage)
         record_usage(row, usage)
         trace = []
         try:
-            batch = actions(reply)
+            if replay:
+                batch = commands
+                if not commands:
+                    trace = cached
+                    row["action_errors"] += 1
+            else:
+                batch = actions(reply)
+                if brief:
+                    batch = compact.expand(batch, ids)
+        except InvalidAnswer as error:
+            batch = []
+            row["action_errors"] += 1
+            trace.append(dict(error=str(error)[:150] if brief else "Return a JSON object with 1 to 48 actions."))
         except (ValueError, RecursionError):
             batch = []
             row["action_errors"] += 1
@@ -232,12 +306,40 @@ def solve_direct(args, target, parts, tolerance, extras, folder, row, started):
             except (TypeError, KeyError, ValueError, OverflowError) as error:
                 row["action_errors"] += 1
                 result = dict(error=str(error)[:150])
+            if isinstance(command, dict) and command.get("op") == "finish" and "error" in result:
+                reason = result["error"]
+                if reason == "invalid_partition":
+                    result["hint"] = ("extras must contain exactly the unplaced IDs" if extras else
+                                      "This task has NO extras. Place all IDs and send extras: []")
+            if repair is not None:
+                repair.observe(table, command, result)
+                if "answer" in result:
+                    try:
+                        report = repair.check(table, result["answer"], turn, remaining())
+                    except (SearchLimit, subprocess.TimeoutExpired):
+                        # A partial pre-check must never mark geometry as correct.
+                        row["refine_stop"] = "check_timeout"
+                        trace.append(dict(action=command, result={"check":"timeout"}))
+                        write(turn_dir / "actions.json", trace)
+                        return repair.best or json.dumps(result["answer"])
+                    if not report["geometry"]:
+                        trace.append(dict(action=command, result={"finish_rejected":report}))
+                        break
+                    row["refine_stop"] = "matched"
             trace.append(dict(action=command, result=result))
-            remaining()
+            if repair is None or "answer" not in result:
+                remaining()
             if "answer" in result:
                 write(turn_dir / "actions.json", trace)
                 return json.dumps(result["answer"])
-        write(turn_dir / "actions.json", trace)
+        if not replay:
+            write(turn_dir / "actions.json", trace)
         history.append(dict(turn=turn, feedback=trace))
+    if repair is not None:
+        row["refine_stop"] = "round_limit"
+        if repair.best is not None:
+            return repair.best
+    write(folder / "draft.json", dict(
+        poses={k: {"matrix": p.tolist()} for k, p in table.poses.items()}, reason=reason))
     row["status"] = "no_submission"
     return None
