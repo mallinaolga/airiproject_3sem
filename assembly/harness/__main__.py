@@ -25,7 +25,7 @@ from .judge import evaluate
 from .protocol import INSTRUCTIONS, InvalidAnswer, decode, observation
 from .report import compare
 from .refinement import instructions as refine_prompt
-from .solvers import DEFAULT_MODEL, ProviderUnavailable, opencode_answer, python_answer
+from .solvers import DEFAULT_MODEL, ProviderUnavailable, opencode_answer, plan_submission, python_answer
 
 
 def positive(text):
@@ -68,6 +68,8 @@ def run_trial(args, case, seed, folder, key, settings):
             text = solve_direct(args, target, parts, tolerance, case["allow_extras"], folder, row, started)
             if text is None:
                 return row
+            text = plan_submission(text, target, parts, case["allow_extras"], tolerance,
+                                   settings, args.seconds - (time.perf_counter() - started), row)
         elif args.solver in ("agent", "program"):
             text = solve_agent(args, case, names, tolerance, folder, row, started)
             if text is None:
@@ -133,7 +135,7 @@ def fingerprints():
     package = Path(__file__).parent
     modules = [package / "worker.mjs", *package.glob("*.py"), *(package.parent / "stl_assembly").glob("*.py")]
     code = digest({p.relative_to(package.parent).as_posix(): file_hash(p) for p in modules})
-    judge_modules = ("judge.py", "protocol.py", "dataset.py", "geometry.py", "validation.py", "triangle_layout.py", "subset.py")
+    judge_modules = ("judge.py", "protocol.py", "dataset.py", "geometry.py", "motion.py", "face_matching.py", "validation.py", "triangle_layout.py", "subset.py")
     judge_code = digest({p.name: file_hash(p) for p in modules if p.name in judge_modules})
     return code, judge_code
 
@@ -159,8 +161,8 @@ def run_steps(args):
         agent_prompt = COMPACT_PROMPT
     local = args.local_port is not None
     if args.refine:
-        if not local or args.solver != "direct":
-            raise ValueError("--refine доступен локальному Assembly Agent через --local-port")
+        if args.solver != "direct":
+            raise ValueError("--refine доступен только при --solver direct")
         agent_prompt = refine_prompt(agent_prompt)
     if args.model.startswith("codex/") and (local or args.solver != "direct" or args.model != CODEX_MODEL):
         raise ValueError("Для Codex выберите codex/gpt-6-luna, --solver direct и --online")
@@ -189,7 +191,7 @@ def run_steps(args):
     protocol = dict(manifest=digest(manifest), metric=args.metric, repeats=args.repeats,
                     seconds=args.seconds, judge_seconds=args.judge_seconds, tolerance=args.tolerance,
                     steps=args.steps, choices=args.choices, max_bytes=args.max_bytes,
-                    prompt=digest(INSTRUCTIONS), judge_code=judge_code, version=1)
+                    prompt=digest(INSTRUCTIONS), judge_code=judge_code, version=2)
     config = dict(protocol=protocol, solver=args.solver, settings=asdict(settings), code=code,
                   model=args.model if online_solver or local else None,
                   local_port=args.local_port,
@@ -274,7 +276,7 @@ def parse_args(argv=None):
     p.add_argument("--program", type=Path, help="Локальный скрипт для автономной проверки")
     p.add_argument("--prompt", type=Path, help="Дополнительные инструкции агенту, UTF-8")
     p.add_argument("--local-port", type=positive, help="Локальный LM Studio на 127.0.0.1, только direct")
-    p.add_argument("--refine", action="store_true", help="Повторять попытки локального агента при несовпадении геометрии")
+    p.add_argument("--refine", action="store_true", help="Повторять попытки агента при несовпадении геометрии")
     p.add_argument("--compact", action="store_true", help="Краткая сводка и кандидаты граней для Assembly Agent")
     p.add_argument("--online", action="store_true")
     p.add_argument("--answers", type=Path)

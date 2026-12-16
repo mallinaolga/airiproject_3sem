@@ -1,6 +1,1 @@
-Use short JSON commands. Follow this procedure:
-1. Batch one {"op":"inspect_part","part":"p0","ordered":true,"ids_only":true} per part. Omit face to use the largest one.
-2. Batch {"op":"align","part":"p0","target":123} per part using an ID from its returned ids list as target. Omit face and corners. Local face indices belong to a different mesh. Never use one target twice. For identical parts with the same list, use distinct targets. When extras are allowed, leave parts with no match aside.
-3. Check maximum distances. Keep exact poses. If a placement fails, try another returned target. Check triangle counts including internal faces. If correctly placed parts account for the whole reference, finish immediately.
-4. Submit {"actions":[{"op":"finish","extras":[]}]} with ALL unplaced IDs as extras. For invalid_partition, first send {"op":"remove","part":"..."} for every extra still placed. Always finish before the turn limit. Never send empty order or directions fields.
-Include a path if confident. Give all placed IDs in order, directions for ALL except the base. Move inward from the exposed side toward the assembly. A part on the positive side moves along the negative axis and vice versa.
+Use select with distinct listed slots and finish in the same response when options cover the reference. Prefer each part's first option. Omit order and directions. Keep good placements during repairs. If a necessary part has no options, inspect its faces, then align manually. Submit all unplaced IDs as extras only when allowed. Return only JSON actions.

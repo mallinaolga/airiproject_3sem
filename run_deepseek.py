@@ -10,7 +10,6 @@ BASE = PROJECT.parent
 TOOLS = Path(os.environ.get("CADGEN_TOOLS", BASE / "tools"))
 OUT = PROJECT / "runs/deepseek"
 MANIFEST = PROJECT / "data/manifests/pilot4.json"
-INCLUDE_CODING_AGENT = False
 MODEL = "opencode/deepseek-v4.1-flash-free"
 
 
@@ -44,7 +43,7 @@ def check_manifest():
 
 
 def experiment(solver, folder, env, model=MODEL, log=None):
-    flags = ["--model", model, "--online"] if solver != "python" else []
+    flags = ["--model", model, "--online", "--refine"] if solver == "direct" else []
     if (folder / "config.json").exists():
         flags.append("--resume")
     return harness(env, "run", "--manifest", MANIFEST, "--solver", solver,
@@ -56,8 +55,6 @@ def main():
     env = environment()
     runs = []
     solvers = ["python", "direct"]
-    if INCLUDE_CODING_AGENT:
-        solvers.append("agent")
     for solver in solvers:
         folder = OUT / solver
         runs.append(folder)
@@ -65,7 +62,7 @@ def main():
         status = experiment(solver, folder, env)
         if status:
             return status
-    report = OUT / ("comparison_all" if INCLUDE_CODING_AGENT else "comparison")
+    report = OUT / "comparison"
     result = harness(env, "compare", *runs, "--out", report)
     if result == 0:
         print(report / "report.html")

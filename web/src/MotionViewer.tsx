@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
-import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle, Play } from "lucide-react";
 import { api, paths } from "./api";
 import { Viewer } from "./Viewer";
 
@@ -10,6 +10,7 @@ export type Step = {
   from: number[];
   to: number[];
   offset: number[];
+  offsets?: [number, number, number][];
   status: string;
 };
 type Plan = {
@@ -21,7 +22,7 @@ type Plan = {
 const reasons: Record<string, string> = {
   final_collision: "Детали пересекаются в конечной позиции.",
   open_mesh: "Незамкнутая сетка. Проверить путь не удалось.",
-  not_found: "Не найден линейный путь без пересечений.",
+  not_found: "Не найден путь без пересечений.",
   judge_timeout: "Истекло время проверки пути.",
   single: "Установлена одна деталь.",
   unchecked: "Шаг не проверен",
@@ -31,13 +32,19 @@ export default function MotionViewer({
   endpoint,
   ...props
 }: ComponentProps<typeof Viewer> & { endpoint?: string }) {
-  const [state, set] = useState<{ url: string; plan?: Plan; error?: string; position: number }>();
+  const [state, set] = useState<{
+    url: string;
+    plan?: Plan;
+    error?: string;
+    position: number;
+    playback: number;
+  }>();
   useEffect(() => {
     if (!endpoint) return;
     let live = true;
     api<Plan>(endpoint)
       .then((plan) => {
-        if (live) set({ url: endpoint, plan, position: 0 });
+        if (live) set({ url: endpoint, plan, position: 0, playback: 0 });
       })
       .catch(() => {
         if (live)
@@ -45,6 +52,7 @@ export default function MotionViewer({
             url: endpoint,
             error: "Не удалось построить шаги по сохранённой геометрии.",
             position: 0,
+            playback: 0,
           });
       });
     return () => {
@@ -56,7 +64,7 @@ export default function MotionViewer({
   const pos = ready?.position ?? 0;
   const step = plan?.steps[pos];
   const move = (position: number) => {
-    if (ready) set({ ...ready, position });
+    if (ready && position !== ready.position) set({ ...ready, position, playback: 0 });
   };
   return (
     <>
@@ -92,6 +100,14 @@ export default function MotionViewer({
                 >
                   <ArrowRight />
                 </button>
+                <button
+                  className="square"
+                  title="Проиграть установку"
+                  disabled={!props.geometry.meshes}
+                  onClick={() => ready && set({ ...ready, playback: ready.playback + 1 })}
+                >
+                  <Play />
+                </button>
               </div>
               <div className="motionMeta">
                 <span>
@@ -117,7 +133,7 @@ export default function MotionViewer({
           )}
         </div>
       )}
-      <Viewer {...props} step={step} order={plan?.order} />
+      <Viewer {...props} step={step} order={plan?.order} playback={ready?.playback} />
     </>
   );
 }

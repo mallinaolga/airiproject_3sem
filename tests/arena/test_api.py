@@ -46,7 +46,9 @@ def test_stl_api(client):
     assert any(d["id"] == "demo" for d in client.get("/api/datasets").json())
     assert len(client.get("/api/scene/dataset/demo/1").json()["parts"]) == 3
     assert client.get("/api/mesh/dataset/demo/0/p0").content
-    assert client.get("/api/agents").json()["prompt"]
+    registry = client.get("/api/agents").json()
+    assert registry["prompt"]
+    assert all(agent["mode"] in ("python", "direct") for agent in registry["agents"])
     demo = ROOT / "data/demo/plain"
     files = [("reference", ("ref.stl", (demo / "reference.stl").read_bytes()))]
     files.extend(

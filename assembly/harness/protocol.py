@@ -95,7 +95,8 @@ def decode(text, keys, allow_extras, data=None):
     try:
         answer = json.loads(text, object_pairs_hook=unique_object)
         if not isinstance(answer, dict) or set(answer) not in (
-                {"poses", "extras"}, {"poses", "extras", "order", "directions"}):
+                {"poses", "extras"}, {"poses", "extras", "order", "directions"},
+                {"poses", "extras", "order", "paths"}):
             raise InvalidAnswer("invalid_fields")
         poses, extras = answer["poses"], answer["extras"]
         if not isinstance(poses, dict) or not poses or not isinstance(extras, list):
@@ -104,12 +105,22 @@ def decode(text, keys, allow_extras, data=None):
                 or set(poses).union(extras) != set(keys) or (extras and not allow_extras)):
             raise InvalidAnswer("invalid_partition")
         matrices = {key: pose_matrix(item, key, data) for key, item in poses.items()}
-        order, directions = answer.get("order", []), answer.get("directions", {})
+        order, directions = answer.get("order", []), answer.get("paths", answer.get("directions", {}))
         if not isinstance(order, list) or not isinstance(directions, dict):
             raise InvalidAnswer("invalid_order")
         if "order" in answer and (len(order) != len(poses) or set(order) != set(poses)
                                   or set(directions) != set(order[1:])):
             raise InvalidAnswer("invalid_order")
+        if "paths" in answer:
+            paths = {}
+            for key, values in directions.items():
+                if not isinstance(values, list) or not 2 <= len(values) <= 1024:
+                    raise InvalidAnswer("invalid_path_length")
+                offsets = numeric(values, (len(values), 3))
+                if offsets[-1].any() or (np.linalg.norm(np.diff(offsets, axis=0), axis=1) <= 1e-12).any():
+                    raise InvalidAnswer("invalid_path_endpoint_or_segment")
+                paths[key] = offsets
+            return matrices, extras, order, paths
         vectors = {key: numeric(value, (3,)) for key, value in directions.items()}
         if any(np.linalg.norm(vector) <= 1e-12 for vector in vectors.values()):
             raise InvalidAnswer("zero_direction")

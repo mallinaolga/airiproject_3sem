@@ -300,16 +300,13 @@ def test_default_launcher_uses_only_direct_agent(tmp_path, monkeypatch):
     def fake(cmd, **kwargs):
         if "run" in cmd:
             calls.append(cmd[cmd.index("--solver")+1])
+            assert ("--refine" in cmd) == (calls[-1] == "direct")
         return SimpleNamespace(returncode=0)
     monkeypatch.setattr(launcher, "MANIFEST", launcher.PROJECT / "data/manifests/demo.json")
     monkeypatch.setattr(launcher, "OUT", tmp_path / "out")
     monkeypatch.setattr(launcher.subprocess, "run", fake)
     assert launcher.main() == 0
     assert calls == ["python", "direct"]
-    calls.clear()
-    monkeypatch.setattr(launcher, "INCLUDE_CODING_AGENT", True)
-    assert launcher.main() == 0
-    assert calls == ["python", "direct", "agent"]
 
 
 def test_portable_demo_and_models(tmp_path, monkeypatch):

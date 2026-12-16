@@ -1,4 +1,4 @@
-"""Bounded local retries. Only poses submitted by the model are eligible."""
+"""Bounded placement retries. Only poses submitted by the model are eligible."""
 
 import json
 
@@ -12,7 +12,7 @@ from .judge import triangle_metrics
 
 INSTRUCTION = """A finish is checked against the reference STL. A mismatch keeps the table open.
 If repair is present, fix the flagged parts first. Keep good placements. Similar faces may flip a part by 180 degrees.
-Use align with a different target from untried_default_targets (omit face and corners). If exhausted, inspect another face or corner order.
+Prefer an unused option via select. Otherwise use align with a different target from untried_default_targets (omit face and corners). If exhausted, inspect another face or corner order.
 Never resubmit unchanged poses. Send finish after your edits in the SAME reply, listing every unplaced ID as extras."""
 
 

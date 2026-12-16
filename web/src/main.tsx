@@ -104,6 +104,7 @@ function App() {
       dataset: id,
       case: one,
       ...base,
+      agents: (base?.agents ?? defaultCfg.agents).filter((id) => id !== "coding"),
       compact: base ? !!base.compact : true,
       online: false,
     });
@@ -119,7 +120,7 @@ function App() {
       api<Dataset[]>("datasets"),
       api<Job[]>("experiments"),
     ]);
-    setCatalog(agents.agents);
+    setCatalog(agents.agents.filter((agent) => agent.id !== "coding"));
     setPrompt(agents.prompt);
     setDatasets(data);
     setList(history);
@@ -443,9 +444,7 @@ function App() {
                   <p>
                     {a.mode === "direct"
                       ? "Assembly Agent"
-                      : a.mode === "agent"
-                        ? "Python в Pyodide"
-                        : "Геометрический алгоритм"}{" "}
+                      : "Геометрический алгоритм"}{" "}
                     · {source(a)}
                   </p>
                   <div className="row">
@@ -615,6 +614,10 @@ function App() {
                   Загрузить свои STL
                 </button>
                 <b>Решатели · до 6 за запуск</b>
+                <small>
+                  Assembly Agent выбирает геометрические варианты соединения. Планировщик рассчитывает
+                  траекторию установки.
+                </small>
                 {cfg.agents.length > 0 && (
                   <div className="runSequence">
                     <small>Порядок для каждой сборки</small>
@@ -791,10 +794,7 @@ function App() {
                       onChange={(e) => patch({ prompt: e.target.value })}
                     />
                   </label>
-                  <small>
-                    Базовый протокол добавляется автоматически. Для Coding Agent действуют отдельные
-                    инструкции.
-                  </small>
+                  <small>Базовый протокол добавляется автоматически.</small>
                 </details>
                 {cfg.agents.includes("codex-luna") && (
                   <div className="notice">

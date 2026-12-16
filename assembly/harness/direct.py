@@ -7,9 +7,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
-from assembly.stl_assembly.geometry import MeshQuery, SearchLimit, collision, rigid_fit, transform
+from assembly.stl_assembly.geometry import Budget, MeshQuery, SearchLimit, collision, rigid_fit, transform
 from assembly.stl_assembly.triangle_layout import _edge_lengths
 from . import compact, refinement
+from .placements import suggestions
 from .cloud import MODELS, cloud_answer
 from .codex_cli import CODEX_MODEL, codex_answer
 from .dataset import read, write
@@ -18,7 +19,7 @@ from .protocol import InvalidAnswer, decode, numeric, pose_matrix, unique_object
 from .solvers import opencode_answer, record_usage
 
 
-PROMPT = """Operate the 3D assembly table. You decide every placement and path. No code.
+PROMPT = """Operate the 3D assembly table. Choose placements. A geometric planner computes installation paths. No code.
 Recreate the reference STL in its XYZ frame. Return ONLY JSON {"actions":[...]}.
 Batch up to 48 actions per turn. Commands execute in order. The table persists across turns.
 Observe feedback, revise, then finish before the turn limit. The final judge is separate.
@@ -39,10 +40,9 @@ Each placement gives approximate nearest reference vertex and triangle center di
 {"op":"view_assembly"} view positions. {"op":"check_collision","part":"p0"} check against placed parts.
 {"op":"measure_distance","part":"p0","to":"p1"} minimum vertex distance (or to "reference").
 {"op":"undo"} undo last pose edit. {"op":"remove","part":"p0"} unplace.
-{"op":"finish","extras":["p2"],"order":["p0","p1"],"directions":{"p1":[1,0,0]}}
+{"op":"finish","extras":["p2"]}
 Submit placed parts only. List ALL unplaced IDs as extras, permitted only if allow_extras.
-Give installation order (base first) and inward XYZ directions for every subsequent part.
-Omit order and directions together if unknown. A valid finish ends the task.
+Omit order and directions for automatic planning. A valid finish ends the task.
 align already sets the pose. Do not follow it with place. Check feedback first.
 Never repeat an identical inspection. After inspecting, align using the returned IDs.
 If allow_extras is false, extras MUST be []. Installed IDs must never be in extras.
@@ -66,6 +66,7 @@ def index(value, size):
 
 class Table:
     def __init__(self, target, parts, tolerance, extras, choices):
+        self.slots = {}
         self.target, self.parts = target, parts
         self.tol, self.extras = tolerance, extras
         self.choices = min(choices, 32)
@@ -163,6 +164,13 @@ class Table:
             if not isinstance(corners, list) or sorted(index(i, 3) for i in corners) != [0, 1, 2]:
                 raise InvalidAnswer("invalid_corners")
             matrix = rigid_fit(source, self.target.triangles[dst][corners])
+        elif op == "seat":
+            slot = command["slot"]
+            if type(slot) is not int or (key, slot) not in self.slots:
+                raise InvalidAnswer("unknown_slot")
+            matrix = self.slots[key, slot]
+            if any(k != key and self.slots.get((k, slot)) is pose for k, pose in self.poses.items()):
+                raise InvalidAnswer("occupied_slot")
         elif op == "move":
             matrix[:3, 3] += numeric(command["delta"], (3,))
         elif op == "rotate":
@@ -221,6 +229,8 @@ def _play(args, target, parts, tolerance, extras, folder, row, started, repair):
         return seconds
 
     table = Table(target, parts, tolerance, extras, args.choices)
+    catalog = suggestions(table, Budget(min(remaining() * .2, 15)), getattr(args, "metric", "triangles"))
+    row["parts_with_slots"] = sum(bool(v) for v in catalog.values())
     history = []
     brief = getattr(args,"compact",False)
     ids = compact.candidates(table) if brief else None
@@ -237,6 +247,15 @@ def _play(args, target, parts, tolerance, extras, folder, row, started, repair):
             request = dict(instructions=PROMPT, additional_instructions=args.prompt_text,
                            turn=turn, turns_left_including_this=args.rounds-turn+1,
                            current=table.view(), history=history)
+        if table.slots:
+            request["instructions"] = compact.SLOT_GUIDE + "\n" + request["instructions"]
+            for key, options in catalog.items():
+                part = request["current"]["parts"][key]
+                part["options"] = options
+                for option in options:
+                    slot = option["slot"]
+                    if table.slots[key, slot] is table.poses.get(key):
+                        part["selected_slot"] = slot
         if repair is not None:
             request["instructions"] = refinement.instructions(request["instructions"])
             hints = repair.hints(table)
@@ -288,6 +307,7 @@ def _play(args, target, parts, tolerance, extras, folder, row, started, repair):
                     row["action_errors"] += 1
             else:
                 batch = actions(reply)
+                batch = compact.expand_selections(batch, table.slots)
                 if brief:
                     batch = compact.expand(batch, ids)
         except InvalidAnswer as error:

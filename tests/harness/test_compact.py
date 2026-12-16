@@ -67,15 +67,23 @@ def test_recover_compact_and_infer_path(monkeypatch, tmp_path):
     row = read(folder / "result.json")
     assert row["replayed_rounds"] == 1
     assert row["usage"] == {"input": 80, "output": 40}
-    assert row["geometry"] and row["plan"] == "missing"
+    assert row["geometry"] and row["plan"] == "sampled_clear" and row["path_source"] == "planner"
     view = trajectory(data["cases"][0], data["seed"], folder)
-    assert view["source"] == "planner"
+    assert view["source"] == "submitted"
+    assert view["steps"][0]["offsets"] == read(folder / "answer.json")["paths"][view["order"][1]]
     assert view["status"] == "sampled_clear"
     assert len(view["steps"]) == 1
     step = view["steps"][0]
     assert step["receiver"] == view["order"][0]
     assert np.dot(np.subtract(step["to"], step["from"]), step["offset"]) < 0
     assert read(folder / "result.json") == row
+    # Archived geometry-only answers still get an unscored read-only preview.
+    saved = read(folder / "answer.json")
+    write(folder / "answer.json", {k: saved[k] for k in ("poses", "extras")})
+    write(folder / "result.json", dict(row, plan="missing", clear_steps=0))
+    inferred = trajectory(data["cases"][0], data["seed"], folder)
+    assert inferred["source"] == "planner" and inferred["status"] == "sampled_clear"
+    assert read(folder / "result.json")["plan"] == "missing"
     for status in ("final_collision", "open_mesh"):
         write(folder / "result.json", dict(row, plan=status))
         diagram = trajectory(data["cases"][0], data["seed"], folder)

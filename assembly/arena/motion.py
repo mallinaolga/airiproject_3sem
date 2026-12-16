@@ -10,7 +10,8 @@ from assembly.harness.dataset import read
 from assembly.harness.judge import check_path
 from assembly.harness.protocol import decode
 from assembly.stl_assembly.geometry import Budget, MeshQuery, SearchLimit, Settings
-from assembly.stl_assembly.planning import contacts, plan_order
+from assembly.stl_assembly.motion import path_offsets
+from assembly.stl_assembly.planning import plan_poses
 from assembly.stl_assembly.trajectory_views import step_view
 
 
@@ -38,17 +39,13 @@ def empty(reason):
 def infer(target, parts, poses, tol, steps):
     budget = Budget(7)
     settings = Settings(path_steps=steps)
+    plan = plan_poses(target, parts, poses, tol, settings, budget)
+    scale = float(np.linalg.norm(target.extents))
     queries = {
         k: MeshQuery(mesh, settings.samples, 42 + i)
         for i, (k, mesh) in enumerate(parts.items())
         if k in poses
     }
-    reference = MeshQuery(target)
-    scale = float(np.linalg.norm(target.extents))
-    pairs = contacts(queries, poses, tol, scale, budget)
-    plan = plan_order(
-        queries, poses, reference, tol, settings, budget, connections=pairs
-    )
     order = plan["order"]
     if not order:
         status = {
@@ -56,7 +53,7 @@ def infer(target, parts, poses, tol, steps):
             "not_checked": "open_mesh",
         }.get(plan["status"], "not_found")
         return [], {}, status, 0
-    directions = {s["part"]: np.array(s["direction"]) for s in plan["steps"]}
+    directions = {s["part"]: np.array(s["offsets"]) for s in plan["steps"]}
     status, clear = check_path(
         queries, poses, order, directions, scale, tol, steps, budget
     )
@@ -124,31 +121,27 @@ def _build(case_json, seed, answer, tol, status, clear, steps):
     if len(poses) < 2:
         return empty("single")
     source = "submitted"
-    if not order and status not in ("final_collision", "open_mesh"):
+    if status in ("final_collision", "open_mesh"):
+        order = []
+    elif not order:
         source = "planner"
         try:
             order, directions, status, clear = infer(target, parts, poses, tol, steps)
         except SearchLimit:
             status = "judge_timeout"
     scale = float(np.linalg.norm(target.extents))
+    paths = {k: path_offsets(v, scale, parts[k]) for k, v in directions.items()}
     placed = {k: parts[k].apply_transform(poses[k]) for k in poses}
     if not order:
         return diagram(placed, scale, status)
     stationary = {order[0]: placed[order[0]]}
     views = []
     for i, k in enumerate(order[1:], 1):
-        direction = directions[k] / np.linalg.norm(directions[k])
-        # Slide out along the actual insertion axis. Only show the final stretch.
         incoming = placed[k]
-        travel = scale * 1.5 + np.linalg.norm(incoming.extents)
-        start = poses[k].copy()
-        start[:3, 3] -= direction * travel
-        view = step_view(incoming, stationary, [start, poses[k]], tol)
-        tip = np.asarray(view["arrow_end"])
-        gap = scale * 0.26
-        front = float((incoming.vertices @ direction).max())
-        offset = min(travel, max(gap, front - tip @ direction + gap))
-        tail = tip - direction * min(gap, offset)
+        path = paths[k]
+        matrices = np.repeat(poses[k][None], len(path), axis=0)
+        matrices[:, :3, 3] += path
+        view = step_view(incoming, stationary, matrices, tol)
         state = (
             "sampled_clear"
             if i <= clear
@@ -160,9 +153,10 @@ def _build(case_json, seed, answer, tol, status, clear, steps):
             {
                 "part": k,
                 "receiver": view["receiver"],
-                "from": tail.tolist(),
-                "to": tip.tolist(),
-                "offset": (-direction * offset).tolist(),
+                "from": view["arrow_start"],
+                "to": view["arrow_end"],
+                "offset": path[0].tolist(),
+                "offsets": path.tolist(),
                 "status": state,
             }
         )

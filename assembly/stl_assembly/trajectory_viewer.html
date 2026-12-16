@@ -51,7 +51,7 @@
   <a id="ply">Цветная сцена PLY</a><a id="stl">Сцена STL со стрелкой</a><a id="arrow">Отдельная стрелка STL</a>
   <a id="assembled">Сборка после шага</a><a id="part">Установленная деталь</a><a id="poses">Позы JSON</a>
 </div>
-<p class="secondary">Перетащите сцену для поворота, прокрутите для увеличения. Показано последнее сближение из проверенного пути. В JSON записаны все дискретные позы.</p>
+<p class="secondary">Перетащите сцену для поворота, прокрутите для увеличения. Деталь движется по отрезкам сохранённого маршрута. В JSON записаны его опорные позы.</p>
 <script id="assembly-data" type="application/json">/*ASSEMBLY_DATA*/</script>
 <script>
 "use strict";
@@ -147,7 +147,7 @@ function visibleBounds() {
   }
   const zero=[0,0,0];
   for (const name of step.stationary) corners(name,zero);
-  corners(step.part,zero); corners(step.part,step.offsets[step.start_index]);
+  for (const offset of step.offsets.slice(step.start_index)) corners(step.part,offset);
   points.push(step.arrow_start,step.arrow_end);
   const axes=[right,up,eye];
   const lengths=[], center=[0,0,0];
@@ -185,19 +185,31 @@ function draw() {
     gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   }
   for (const name of step.stationary) drawMesh(name,[.30,.53,.76],[0,0,0]);
-  drawMesh(step.part,[.99,.64,.20],scale(step.offsets[step.start_index],1-progress));
+  const path=step.offsets.slice(step.start_index);
+  const lengths=path.slice(1).map((p,i)=>Math.hypot(...sub(p,path[i])));
+  let remaining=progress*lengths.reduce((sum,n)=>sum+n,0), offset=path.at(-1);
+  for (let i=0;i<lengths.length;i++) {
+    if (remaining<=lengths[i]) {
+      offset=add(path[i],scale(sub(path[i+1],path[i]),remaining/lengths[i]));
+      break;
+    }
+    remaining-=lengths[i];
+  }
+  drawMesh(step.part,[.99,.64,.20],offset);
   context.clearRect(0,0,w,h);
   if (progress>.98) return;
   function project(p) {
     const local=sub(p,center);
     return [(1+dot(local,right)/limits[0])*w*.5,(1-dot(local,up)/limits[1])*h*.5];
   }
-  const [x0,y0]=project(step.arrow_start), [x1,y1]=project(step.arrow_end);
+  const route=path.map(p=>project(add(step.arrow_end,p)));
+  const [x0,y0]=route.at(-2), [x1,y1]=route.at(-1);
   const length=Math.hypot(x1-x0,y1-y0);
   if (length<5*ratio) return;
   const arrowSize=Math.min(15*ratio,length*.32), dx=(x1-x0)/length, dy=(y1-y0)/length;
   context.save(); context.lineCap='round'; context.lineJoin='round';
-  context.setLineDash([6*ratio,5*ratio]); context.beginPath(); context.moveTo(x0,y0);
+  context.setLineDash([6*ratio,5*ratio]); context.beginPath(); context.moveTo(...route[0]);
+  for (const point of route.slice(1,-1)) context.lineTo(...point);
   context.lineTo(x1-arrowSize*dx*.8,y1-arrowSize*dy*.8);
   context.lineWidth=7*ratio; context.strokeStyle='white'; context.stroke();
   context.lineWidth=3.5*ratio; context.strokeStyle='#d5352b'; context.stroke();

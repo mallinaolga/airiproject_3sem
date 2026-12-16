@@ -144,7 +144,7 @@ def test_sealed_cage_has_no_linear_disassembly(tmp_path):
     queries={'cage':MeshQuery(cage,96),'ball':MeshQuery(ball,96)}
     reference=MeshQuery(trimesh.util.concatenate([cage,ball]),96)
     plan=plan_order(queries,{n:np.eye(4) for n in queries},reference,.002,Settings(path_steps=24),Budget(30))
-    assert plan['status']=='not_found_within_linear_search'
+    assert plan['status']=='not_found_within_search'
     assert plan['order']==[]
 
 

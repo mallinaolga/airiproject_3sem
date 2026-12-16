@@ -1,4 +1,4 @@
-"""Visualize saved linear installation steps in the reference coordinates."""
+"""Visualize saved piecewise linear installation steps in the reference coordinates."""
 
 from base64 import b64encode
 import json
@@ -56,20 +56,24 @@ def _entry_point(incoming, stationary, direction, travel, tolerance):
 
 def step_view(incoming, stationary, poses, tolerance):
     poses = np.asarray(poses, dtype=float)
+    if poses.ndim != 3 or poses.shape[1:] != (4, 4) or len(poses) < 2:
+        raise ValueError('Для движения нужны минимум две позы 4×4')
     offsets = poses[:, :3, 3] - poses[-1, :3, 3]
-    travel = np.linalg.norm(offsets[0])
+    travel = np.linalg.norm(offsets[-2])
     if travel <= 0 or not np.allclose(poses[:, :3, :3], poses[-1, :3, :3]):
         raise ValueError('Ожидается линейная траектория с ненулевой длиной')
-    direction = -offsets[0] / travel
+    direction = -offsets[-2] / travel
     tip, receiver = _entry_point(incoming, stationary, direction, travel, tolerance)
     front = (incoming.vertices @ direction).max()
     size = float(np.linalg.norm(incoming.extents))
     gaps = tip @ direction - front - offsets @ direction
     separated = np.flatnonzero(gaps >= max(size * .18, tolerance * 8))
     start_index = int(separated[-1]) if len(separated) else 0
+    if len(offsets) > 2 and not np.allclose(np.cross(offsets, direction), 0):
+        start_index = 0
     # Put the visible arrow between the front of the incoming part and the
     # receiving location. Its axis follows the actual translation.
-    arrow_length = max(float(gaps[start_index]), min(travel * .75, size * .15))
+    arrow_length = min(travel, max(float(gaps[start_index]), min(travel * .75, size * .15)))
     tail = tip - direction * arrow_length
     return dict(receiver=receiver, start_index=start_index, offsets=offsets.tolist(),
                 arrow_start=tail.tolist(), arrow_end=tip.tolist(), direction=direction.tolist())

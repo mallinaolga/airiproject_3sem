@@ -60,8 +60,6 @@ def registry():
             raise ValueError("Invalid model ID in configs/models.json")
         key = model.split("/")[1]
         result[key] = Agent(key.removesuffix("-free"), model, True, "direct")
-        if key.startswith("deepseek-"):
-            result["coding"] = Agent("DeepSeek · Coding", model, True, "agent")
     return result
 
 
@@ -126,7 +124,7 @@ def invoke(folder: Path, key: str, spec: Experiment, env):
     ]
     for field in ("seconds", "rounds", "repeats", "choices", "tolerance"):
         flags += ["--" + field, str(getattr(spec, field))]
-    if spec.refine_qwen and key == "qwen":
+    if agent.mode == "direct" and (key != "qwen" or spec.refine_qwen):
         flags.append("--refine")
     if spec.compact and agent.mode == "direct":
         flags.append("--compact")

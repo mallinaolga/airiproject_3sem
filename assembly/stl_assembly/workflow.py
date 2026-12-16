@@ -38,7 +38,7 @@ def read_parts(folder,reference_path):
     return {p.stem:load_stl(p) for p in files},[str(p.resolve()) for p in files]
 
 
-def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,cancelled=None,allow_extras=False):
+def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,cancelled=None,allow_extras=False,previews=True):
     settings=settings or Settings(); settings.validate()
     try: import rtree
     except ImportError as exc:
@@ -147,11 +147,11 @@ def assemble(reference_path,parts_folder,output,settings=None,*,progress=None,ca
         elapsed_seconds=time.monotonic()-started,
         transforms={n:dict(matrix=m.tolist(),rotation=m[:3,:3].tolist(),translation=m[:3,3].tolist()) for n,m in poses.items()})
     update('Сохранение STL, координат, этапов и отчёта')
-    export(meshes,poses,reference.mesh,report,output)
+    export(meshes,poses,reference.mesh,report,output,previews=previews)
     return report
 
 
-def export(meshes,poses,reference,report,output):
+def export(meshes,poses,reference,report,output,*,previews=True):
     output=Path(output); placed={}
     coordinate_checks={}
     assembly_check=None
@@ -183,6 +183,8 @@ def export(meshes,poses,reference,report,output):
     report['saved_geometry_matched_within_tolerance']=bool(report['geometry_matched_within_tolerance'] and report['export_coordinate_check']['passed'])
     if report['geometry_matched_within_tolerance'] and not report['export_coordinate_check']['passed']:
         report['status']='export_precision_insufficient'
+    if not previews:
+        return
     scene = None
     if report.get('selection', {}).get('status') == 'verified' and report['export_coordinate_check']['passed']:
         extras = {name: meshes[name] for name in report['selection']['extra_parts']}
@@ -301,7 +303,7 @@ def write_html(report,output):
     else: body+='<p>'+escape(plan.get('reason','Последовательность не подтверждена'))+'</p>'
     if plan.get('reference_layout_has_interference'):
         body+='<p class="note">Положения полностью воспроизведены. В этих координатах проверка обнаружила проникновение деталей, поэтому бесстолкновительный порядок не подтверждён.</p>'
-    body+='<p>Сейчас исследуются линейные жёсткие движения. Поворотные установки, резьба и упругая деформация не исследуются. Отсутствие найденного пути не доказывает невозможность сборки. Непрерывная бесстолкновительность и механическая фиксация не подтверждены.</p>'
+    body+='<p>Проверяются прямые перемещения и обходы по трёхмерной сетке. Поворотные установки, резьба и упругая деформация не исследуются. Отсутствие найденного пути не доказывает невозможность сборки. Непрерывная бесстолкновительность и механическая фиксация не подтверждены.</p>'
     if report['transforms']: body+='<p><a href="assembled.stl">Собранная STL</a> · <a href="assembled.ply">Цветная PLY</a> · <a href="reference.stl">Эталон в той же системе координат</a></p>'
     body+='<p><a href="stl_report.json">Полный отчёт JSON</a>. Симметрии и скрытые внутренние поверхности могут оставлять несколько допустимых положений.</p>'
     page=('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

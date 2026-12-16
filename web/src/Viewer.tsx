@@ -73,38 +73,46 @@ export function color(id: string) {
 function drawPath(
   group: T.Group,
   step: Step,
+  route: T.CurvePath<T.Vector3>,
   size: number,
   materials: T.Material[],
   geometries: T.BufferGeometry[],
 ) {
-  const tail = new T.Vector3().fromArray(step.from),
-    tip = new T.Vector3().fromArray(step.to);
-  const axis = tip.clone().sub(tail);
-  const length = axis.length();
-  if (!length) return;
-  axis.normalize();
-  const orientation = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis);
+  const last = route.curves.at(-1);
+  if (!last) return;
   const ink = new T.MeshBasicMaterial({
     color: step.status === "unchecked" ? 0xb45309 : 0xe32c41,
     depthTest: false,
     depthWrite: false,
-    transparent: true,
   });
   materials.push(ink);
-  const head = Math.min(length * 0.28, size * 0.055),
-    pitch = (length - head) / 6;
-  const dash = new T.CylinderGeometry(head * 0.086, head * 0.086, pitch * 0.62, 10);
-  const cone = new T.ConeGeometry(head * 0.38, head, 20);
-  geometries.push(dash, cone);
-  const put = (geometry: T.BufferGeometry, along: number) => {
+  const anchor = new T.Vector3().fromArray(step.to);
+  const up = new T.Vector3(0, 1, 0);
+  const head = Math.min(last.getLength() * 0.45, size * 0.055);
+  const radius = Math.max(head * 0.09, size * 0.0015);
+  const shaft = new T.CylinderGeometry(radius, radius, 1, 10);
+  const cone = new T.ConeGeometry(Math.max(head * 0.38, radius), 1, 20);
+  geometries.push(shaft, cone);
+  const put = (geometry: T.BufferGeometry, start: T.Vector3, end: T.Vector3) => {
+    const axis = end.clone().sub(start);
     const mesh = new T.Mesh(geometry, ink);
-    mesh.position.copy(tail).addScaledVector(axis, along);
-    mesh.quaternion.copy(orientation);
+    mesh.scale.y = axis.length();
+    mesh.position.copy(start).lerp(end, 0.5).add(anchor);
+    mesh.quaternion.setFromUnitVectors(up, axis.normalize());
     mesh.renderOrder = 10;
     group.add(mesh);
   };
-  for (let i = 0; i < 6; i++) put(dash, pitch * (i + 0.33));
-  put(cone, length - head * 0.5);
+  for (const segment of route.curves) {
+    const start = segment.getPoint(0);
+    const end = segment.getPoint(1);
+    if (segment === last) {
+      const base = segment.getPoint(1 - head / segment.getLength());
+      put(shaft, start, base);
+      put(cone, base, end);
+    } else {
+      put(shaft, start, end);
+    }
+  }
 }
 
 function build(
@@ -126,7 +134,17 @@ function build(
     lines: T.BufferGeometry[] = [];
   const base = bounds.getSize(size).length() || 1;
   let cursor = bounds.max.x + base * 0.16;
-  if (step) bounds.makeEmpty();
+  const route = new T.CurvePath<T.Vector3>();
+  let finalPosition: T.Vector3 | undefined;
+  if (step) {
+    bounds.makeEmpty();
+    const points = (step.offsets?.length ? step.offsets : [step.offset, [0, 0, 0]]).map((offset) =>
+      new T.Vector3().fromArray(offset),
+    );
+    for (let i = 1; i < points.length; i++) {
+      if (!points[i - 1].equals(points[i])) route.add(new T.LineCurve3(points[i - 1], points[i]));
+    }
+  }
   const add = (id: string, matrix: T.Matrix4, ghost = false) => {
     const geometry = state[id];
     const mat = new T.MeshStandardMaterial({
@@ -179,12 +197,18 @@ function build(
       const matrix = new T.Matrix4().fromArray(pose.matrix.flat()).transpose();
       if (step && order) {
         if (order.indexOf(id) > order.indexOf(step.part) || !order.includes(id)) continue;
-        if (id === step.part) {
-          const offset = new T.Vector3().fromArray(step.offset);
-          matrix.premultiply(new T.Matrix4().makeTranslation(offset.x, offset.y, offset.z));
-        }
       }
       add(id, matrix);
+      if (step && id === step.part && route.curves.length) {
+        const part = parts[id];
+        finalPosition = part.position.clone();
+        part.position.add(route.getPoint(0));
+        const finalBounds = state[id].boundingBox!.clone().applyMatrix4(matrix);
+        for (const segment of route.curves) {
+          bounds.union(finalBounds.clone().translate(segment.getPoint(0)));
+          bounds.union(finalBounds.clone().translate(segment.getPoint(1)));
+        }
+      }
     } else if (spares && answer.extras?.includes(id)) {
       const box = state[id].boundingBox!,
         c = box.getCenter(new T.Vector3()),
@@ -194,9 +218,12 @@ function build(
     }
   }
   if (step) {
-    bounds.expandByPoint(new T.Vector3().fromArray(step.from));
-    bounds.expandByPoint(new T.Vector3().fromArray(step.to));
-    drawPath(group, step, base, renderables, lines);
+    const anchor = new T.Vector3().fromArray(step.to);
+    for (const segment of route.curves) {
+      bounds.expandByPoint(segment.getPoint(0).add(anchor));
+      bounds.expandByPoint(segment.getPoint(1).add(anchor));
+    }
+    drawPath(group, step, route, base, renderables, lines);
   }
   bounds.getCenter(center);
   const scale = 2.65 / (bounds.getSize(size).length() || 1);
@@ -205,6 +232,8 @@ function build(
   return {
     group,
     parts,
+    route,
+    finalPosition,
     extents: size.multiplyScalar(scale),
     dispose: () => [...renderables, ...lines].forEach((m) => m.dispose()),
   };
@@ -215,6 +244,7 @@ export type Cut = { axis: "x" | "y" | "z"; depth: number; reverse: boolean };
 type Props = {
   step?: Step;
   order?: string[];
+  playback?: number;
   cut: Cut | null;
   geometry: Geometry;
   answer?: Pick<Answer, "poses"> & { extras?: string[] };
@@ -233,6 +263,7 @@ type Props = {
 export function Viewer({
   step,
   order,
+  playback,
   geometry,
   isolated,
   cut,
@@ -253,7 +284,8 @@ export function Viewer({
   const [full, setFull] = useState(false),
     [error, setError] = useState("");
   const update = useRef<(h: string[], s: string, w: boolean, cut: Cut | null) => void>(() => {}),
-    act = useRef<(a: number) => void>(() => {});
+    act = useRef<(a: number) => void>(() => {}),
+    play = useRef<() => void>(() => {});
   const latest = useRef(pick);
   latest.current = pick;
   useEffect(() => {
@@ -288,8 +320,10 @@ export function Viewer({
     controls.minZoom = 0.08;
     controls.maxZoom = 80;
     controls.screenSpacePanning = true;
+    const movingPart = step ? model.parts[step.part] : undefined;
     let applying = false,
-      frame = 0;
+      frame = 0,
+      startedAt: number | undefined;
     function reset() {
       camera.position.set(4.7, -6.8, 4.1);
       controls.target.set(0, 0, 0);
@@ -297,8 +331,14 @@ export function Viewer({
       controls.update();
       camera.updateProjectionMatrix();
     }
-    function draw() {
+    function draw(now: number) {
       frame = 0;
+      if (startedAt !== undefined && movingPart && model.finalPosition) {
+        const progress = T.MathUtils.clamp((now - startedAt) / 1600, 0, 1);
+        movingPart.position.copy(model.finalPosition).add(model.route.getPoint(progress));
+        if (progress < 1) schedule();
+        else startedAt = undefined;
+      }
       renderer.render(scene, camera);
       const inv = camera.quaternion.clone().invert();
       [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)].forEach((v, i) => {
@@ -313,6 +353,11 @@ export function Viewer({
     }
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(draw);
+    };
+    play.current = () => {
+      if (!movingPart || !model.finalPosition) return;
+      startedAt = performance.now();
+      schedule();
     };
     function changed() {
       schedule();
@@ -416,8 +461,12 @@ export function Viewer({
       canvas.remove();
       update.current = () => {};
       act.current = () => {};
+      play.current = () => {};
     };
   }, [geometry.meshes, answer, mode, overlay, spares, sync, index, isolated, step, order]);
+  useEffect(() => {
+    if (playback) play.current();
+  }, [playback]);
   useEffect(() => update.current(hidden, selected, wire, cut), [hidden, selected, wire, cut]);
   useEffect(() => {
     if (!full) return;

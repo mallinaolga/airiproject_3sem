@@ -97,6 +97,8 @@ export const states: Record<string, string> = {
 export const paths: Record<string, string> = {
   sampled_clear: "Пройдено по точкам",
   missing: "Нет траектории",
+  invalid_start: "Старт внутри сборки",
+  invalid_path: "Путь вне допустимых границ",
   path_collision: "Коллизия в движении",
   final_collision: "Коллизия в сборке",
   geometry_failed: "Пропущено",

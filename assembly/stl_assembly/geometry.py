@@ -92,6 +92,7 @@ class MeshQuery:
         self.proximity=trimesh.proximity.ProximityQuery(mesh)
         self._witnesses=None
         self._rotated_bounds={}
+        self._motion_boxes={}
 
     def near(self,points):
         return self.proximity.on_surface(points)

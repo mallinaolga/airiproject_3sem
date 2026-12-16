@@ -1,38 +1,19 @@
 """Score only submitted poses and paths. No registration or planning for the solver."""
-from itertools import permutations
-
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import maximum_bipartite_matching
 from scipy.spatial import cKDTree
 
-from assembly.stl_assembly.geometry import Budget, MeshQuery, SearchLimit, collision, transform
+from assembly.stl_assembly.face_matching import match_faces
+from assembly.stl_assembly.geometry import Budget, MeshQuery, SearchLimit, collision, transform, placed_bounds
+from assembly.stl_assembly.motion import clear_segment, outside, path_offsets
 from assembly.stl_assembly.subset import volume_check
 from assembly.stl_assembly.triangle_layout import _fit_block
 from assembly.stl_assembly.validation import validate_assignment
 
 
 def triangle_metrics(actual, target, tolerance, budget):
-    """Match triangle multisets even if facet order and vertex winding changed."""
-    index = cKDTree(target.mean(axis=1))
-    centers = actual.mean(axis=1)
-    rows, columns = [], []
-    for start in range(0, len(actual), 1024):
-        budget.check()
-        groups = index.query_ball_point(centers[start:start+1024], tolerance)
-        counts = [len(group) for group in groups]
-        if not sum(counts):
-            continue
-        left = np.repeat(np.arange(len(groups)) + start, counts)
-        right = np.concatenate(groups).astype(int)
-        match = np.zeros(len(left), dtype=bool)
-        for corners in permutations(range(3)):
-            delta = actual[left] - target[right][:, corners]
-            match |= (np.linalg.norm(delta, axis=2) <= tolerance).all(axis=1)
-        rows.extend(left[match])
-        columns.extend(right[match])
-    graph = csr_matrix((np.ones(len(rows)), (rows, columns)), shape=(len(actual), len(target)))
-    matched = int((maximum_bipartite_matching(graph, perm_type="column") >= 0).sum())
+    matched = int((match_faces(actual, target, tolerance, budget) >= 0).sum())
     return dict(triangle_recall=matched / len(target), triangle_precision=matched / len(actual),
                 geometry=matched == len(actual) == len(target))
 
@@ -49,16 +30,16 @@ def check_path(queries, poses, order, directions, scale, tolerance, steps, budge
     if not order:
         return "missing", 0
     for i, key in enumerate(order[1:], 1):
-        inward = directions[key] / np.linalg.norm(directions[key])
-        distance = scale * 1.5 + np.linalg.norm(queries[key].mesh.extents)
-        offsets = np.unique(np.r_[tolerance*np.array([2, 4, 8]), scale*np.array([.002,.005,.01,.025,.05]),
-                                  np.linspace(0, distance, steps)[1:]])
-        for offset in offsets[::-1]:
-            matrix = poses[key].copy()
-            matrix[:3, 3] -= inward * offset
+        path = path_offsets(directions[key], scale, queries[key].mesh)
+        fixed = np.stack([placed_bounds(queries[n], poses[n]) for n in order[:i]])
+        if not outside(placed_bounds(queries[key], poses[key]), fixed, path[0]):
+            return "invalid_start", i - 1
+        if np.max(np.abs(path)) > 8 * scale:
+            return "invalid_path", i - 1
+        for start, end in zip(path, path[1:]):
             for other in order[:i]:
-                budget.check()
-                if collision(queries[key], matrix, queries[other], poses[other], tolerance):
+                if not clear_segment(queries[key], poses[key], queries[other], poses[other],
+                                     start, end, tolerance, scale / steps, budget):
                     return "path_collision", i - 1
     return "sampled_clear", len(order)-1
 

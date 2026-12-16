@@ -9,8 +9,10 @@ import time
 from tempfile import TemporaryDirectory
 
 from assembly.stl_assembly import assemble, assemble_with_extras
+from assembly.stl_assembly.geometry import Budget, SearchLimit
+from assembly.stl_assembly.planning import plan_poses
 from .dataset import write
-from .protocol import InvalidAnswer
+from .protocol import InvalidAnswer, decode
 
 
 TOOLS = Path(os.environ.get("CADGEN_TOOLS", "D:/airi_pr/tools"))
@@ -20,7 +22,7 @@ DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 def python_answer(case, names, settings, work):
     solver = assemble_with_extras if case["allow_extras"] else assemble
     output = work / "python"
-    report = solver(case["reference"], case["inputs"], output, settings)
+    report = solver(case["reference"], case["inputs"], output, settings, previews=False)
     ids = {v: k for k, v in names.items()}
     plan = report["assembly_plan"]
     meta = dict(termination=report["termination"], python_plan=plan["status"],
@@ -31,8 +33,32 @@ def python_answer(case, names, settings, work):
                   extras=[ids[n] for n in report.get("selection", {}).get("extra_parts", [])])
     if plan["order"]:
         answer["order"] = [ids[n] for n in plan["order"]]
-        answer["directions"] = {ids[s["part"]]: s["direction"] for s in plan["steps"]}
+        answer["paths"] = {ids[s["part"]]: s["offsets"] for s in plan["steps"]}
     return json.dumps(answer), meta
+
+
+def plan_submission(text, target, parts, allow_extras, tolerance, settings, seconds, row):
+    """Complete an agent's geometry-only submission inside its solver budget."""
+    budget = Budget(seconds)
+    poses, _, order, _ = decode(text, parts, allow_extras)
+    if order:
+        row["path_source"] = "model"
+        return text
+    try:
+        budget.check()
+        plan = plan_poses(target, parts, poses, tolerance, settings, budget)
+        budget.check()
+    except SearchLimit:
+        row["planner_status"] = "timeout"
+        return text
+    row["planner_status"] = plan["status"]
+    if not plan["order"]:
+        return text
+    answer = json.loads(text)
+    answer["order"] = plan["order"]
+    answer["paths"] = {s["part"]: s["offsets"] for s in plan["steps"]}
+    row["path_source"] = "planner"
+    return json.dumps(answer, allow_nan=False)
 
 
 class ProviderUnavailable(RuntimeError):

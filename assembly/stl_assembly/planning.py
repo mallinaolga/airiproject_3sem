@@ -1,5 +1,8 @@
 """Bounded placement assignment and reverse disassembly in target coordinates."""
 import numpy as np
+
+from .grid import escape
+from .motion import clear_segment, straight_path
 from .geometry import collision,transform,inverse_points,surface_frame,placed_bounds,SearchLimit
 
 
@@ -139,6 +142,22 @@ def _removal_priority(remaining, neighbors, queries):
     return sorted(remaining,key=ranks.__getitem__)
 
 
+def _enclosed(inner, pose, outer, fixed, tol):
+    # A nested closed shell separates a sealed cavity from the exterior.
+    # An open channel has a connected boundary and must still be searched.
+    if outer.mesh.body_count < 2:
+        return False
+    point = inverse_points(transform(inner.vertices[:1], pose), fixed)
+    for shell in outer.mesh.split(only_watertight=False, repair=False):
+        if not shell.is_watertight:
+            continue
+        low, high = shell.bounds
+        if np.all(point > low + tol) and np.all(point < high - tol):
+            if shell.contains(point)[0] and shell.nearest.on_surface(point)[1][0] > tol:
+                return True
+    return False
+
+
 def plan_order(queries,poses,reference,tolerance,settings,budget,*,connections=()):
     if len(poses)!=len(queries): return dict(status='not_checked',reason='Не все положения найдены',order=[],steps=[])
     names=list(poses); states=0; failed=set(); removal=[]
@@ -151,20 +170,25 @@ def plan_order(queries,poses,reference,tolerance,settings,budget,*,connections=(
     scale=float(np.linalg.norm(reference.mesh.extents)); center=reference.mesh.centroid
     world_centers={n:transform(queries[n].mesh.centroid[None],poses[n])[0] for n in names}
     motion_directions={n:directions(queries[n],poses[n],center) for n in names}
-    motion_distances={n:np.unique(np.r_[0,tolerance*np.array([2,4,8]),scale*np.array([.002,.005,.01,.025,.05]),
-        np.linspace(0,scale*1.5+np.linalg.norm(queries[n].mesh.extents),settings.path_steps)]) for n in names}
-    path_cache={}; path_cache_hits=0
-    def clear_pair(name,direction_index,other):
+    spacing = scale / settings.path_steps
+    bounds = {n: placed_bounds(queries[n], poses[n]) for n in names}
+    boxes = np.stack(list(bounds.values()))
+    envelope = np.array([boxes[:, 0].min(axis=0), boxes[:, 1].max(axis=0)])
+    path_cache = {}
+    path_cache_hits = grid_states = 0
+
+    def clear_pair(name, direction_index, other, path):
         nonlocal path_cache_hits
-        key=(name,direction_index,other)
-        if key in path_cache: path_cache_hits+=1; return path_cache[key]
-        direction=motion_directions[name][direction_index]
-        for distance in motion_distances[name][1:]:
-            budget.check()
-            matrix=poses[name].copy(); matrix[:3,3]+=direction*distance
-            if collision(queries[name],matrix,queries[other],poses[other],tolerance):
-                path_cache[key]=False; return False
-        path_cache[key]=True; return True
+        key = (name, direction_index, other)
+        if key in path_cache:
+            path_cache_hits += 1
+            return path_cache[key]
+        path_cache[key] = clear_segment(
+            queries[name], poses[name], queries[other], poses[other],
+            *path, tolerance, spacing, budget
+        )
+        return path_cache[key]
+
     for i,a in enumerate(names):
         for b in names[i+1:]:
             budget.check()
@@ -172,44 +196,103 @@ def plan_order(queries,poses,reference,tolerance,settings,budget,*,connections=(
                 return dict(status='collision_detected',reason=f'Обнаружено проникновение {a} / {b}',order=[],steps=[])
     if not all(q.closed for q in queries.values()):
         return dict(status='not_checked',reason='Для проверки траектории нужны замкнутые STL-компоненты',order=[],steps=[])
-    def remove(remaining):
-        nonlocal states,path_cache_hits
-        budget.check(); states+=1
-        if states>settings.max_states or remaining in failed: return None
-        if len(remaining)==1: return list(remaining)[0]
-        for name in _removal_priority(remaining,neighbors,queries):
-            distances=motion_distances[name]
-            others=sorted(remaining-{name},key=lambda n:np.linalg.norm(world_centers[n]-world_centers[name]))
-            trials=list(enumerate(motion_directions[name]))
-            mate=next((other for other in others if other in neighbors[name]),None)
+    for a in names:
+        for b in names:
+            if a == b or not np.all(bounds[a][0] > bounds[b][0]) or not np.all(bounds[a][1] < bounds[b][1]):
+                continue
+            budget.check()
+            if _enclosed(queries[a], poses[a], queries[b], poses[b], tolerance):
+                return dict(status='not_found_within_search', reason=f'{a} внутри замкнутой оболочки {b}',
+                            order=[], steps=[], grid_states=0)
+
+    def routes(remaining):
+        nonlocal grid_states
+        ranked = _removal_priority(remaining, neighbors, queries)
+        tried = set()
+        for name in ranked:
+            others = sorted(remaining - {name}, key=lambda n: (
+                np.linalg.norm(world_centers[n] - world_centers[name]), n))
+            trials = list(enumerate(motion_directions[name]))
+            mate = next((other for other in others if other in neighbors[name]), None)
             if mate is not None:
-                # Try moving away from the adjacent part along its mating axis
-                # before paths that enter sideways and merely avoid overlap.
-                outward=world_centers[name]-world_centers[mate]
-                trials.sort(key=lambda trial:-np.dot(trial[1],outward))
-            for direction_index,direction in trials:
-                budget.check()
-                if any(path_cache.get((name,direction_index,n)) is False for n in others):
-                    path_cache_hits+=1; continue
-                if not all(clear_pair(name,direction_index,n) for n in others): continue
-                step=dict(part=name,direction=direction.tolist(),distances=distances.tolist(),
-                    stationary=sorted(remaining-{name}),kind='linear',status='sampled_clear')
-                removal.append(step)
-                base=remove(remaining-{name})
-                if base is not None: return base
-                removal.pop()
-        failed.add(remaining); return None
-    base=remove(frozenset(names))
+                outward = world_centers[name] - world_centers[mate]
+                trials.sort(key=lambda trial: -np.dot(trial[1], outward))
+            for index, direction in trials:
+                path = straight_path(bounds[name], envelope, direction, scale)
+                if all(clear_pair(name, index, other, path) for other in others):
+                    tried.add(name)
+                    yield name, path
+                    # The next state depends only on the remaining parts.
+                    break
+
+        for name in ranked:
+            if name in tried:
+                continue
+            if grid_states >= settings.max_states:
+                return
+            others = sorted(remaining - {name})
+
+            def clear(start, end):
+                return all(clear_segment(queries[name], poses[name], queries[n], poses[n],
+                                         start, end, tolerance, spacing, budget) for n in others)
+
+            path, count = escape(bounds[name], np.stack([bounds[n] for n in others]),
+                                 tolerance, settings.max_states - grid_states, clear, budget)
+            grid_states += count
+            if path is not None and all(clear(a, b) for a, b in zip(path, path[1:])):
+                yield name, path
+
+    def remove(remaining):
+        nonlocal states
+        budget.check()
+        if states >= settings.max_states or remaining in failed:
+            return None
+        states += 1
+        if len(remaining) == 1:
+            return next(iter(remaining))
+        for name, path in routes(remaining):
+            base = remove(remaining - {name})
+            if base is not None:
+                removal.append((name, path, sorted(remaining - {name})))
+                return base
+        failed.add(remaining)
+        return None
+
+    base = remove(frozenset(names))
+    stats = dict(states=states, grid_states=grid_states, pair_path_checks=len(path_cache),
+                 path_cache_hits=path_cache_hits, continuous_path_proven=False,
+                 rotational_motion_searched=False, elastic_deformation_searched=False)
     if base is None:
-        return dict(status='not_found_within_linear_search',reason='Линейная последовательность не найдена в исследованных направлениях; поворот и деформация не исследованы.',
-                    order=[],steps=[],states=states,pair_path_checks=len(path_cache),path_cache_hits=path_cache_hits)
-    steps=[]
-    for row in reversed(removal):
-        name=row['part']; direction=np.asarray(row['direction']); matrices=[]
-        for distance in reversed(row['distances']):
-            matrix=poses[name].copy(); matrix[:3,3]+=direction*distance
-            matrices.append(matrix.tolist())
-        steps.append(dict(row,poses=matrices,distances=list(reversed(row['distances'])),direction=(-direction).tolist()))
-    return dict(status='sampled_sequence_found',order=[base]+[row['part'] for row in steps],steps=steps,
-                states=states,pair_path_checks=len(path_cache),path_cache_hits=path_cache_hits,
-                continuous_path_proven=False,rotational_motion_searched=False,elastic_deformation_searched=False)
+        return dict(status='not_found_within_search',
+                    reason='В пределах лимита не найден прямой путь или обход по сетке.',
+                    order=[], steps=[], **stats)
+    steps = []
+    for name, path, stationary in removal:
+        direction = -path[-2] / np.linalg.norm(path[-2])
+        matrices = np.repeat(poses[name][None], len(path), axis=0)
+        matrices[:, :3, 3] += path
+        lengths = np.linalg.norm(np.diff(path, axis=0), axis=1)
+        steps.append(dict(part=name, stationary=stationary, status='sampled_clear',
+                          kind='linear' if len(path) == 2 else 'grid',
+                          direction=direction.tolist(), offsets=path.tolist(),
+                          distances=np.r_[np.cumsum(lengths[::-1])[::-1], 0].tolist(),
+                          poses=matrices.tolist()))
+    return dict(status='sampled_sequence_found', order=[base] + [s['part'] for s in steps],
+                steps=steps, **stats)
+
+
+def plan_poses(target, parts, poses, tol, settings, budget):
+    """Plan for an already assembled subset. Never change its poses or membership."""
+    from .geometry import MeshQuery
+
+    queries = {
+        k: MeshQuery(mesh, settings.samples, 42 + i)
+        for i, (k, mesh) in enumerate(parts.items())
+        if k in poses
+    }
+    reference = MeshQuery(target)
+    scale = float(np.linalg.norm(target.extents))
+    pairs = contacts(queries, poses, tol, scale, budget)
+    return plan_order(
+        queries, poses, reference, tol, settings, budget, connections=pairs
+    )
