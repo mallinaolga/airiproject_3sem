@@ -3,16 +3,9 @@
 ## Первый запуск
 
 1. Установите проект по [README](../README.md). Локальный прогон Python работает без ключа.
-2. Проверьте выборку в [data](../data/README.md). [run_deepseek.py](../run_deepseek.py) задаёт `MANIFEST` для обоих пусковых файлов. По умолчанию это `pilot4.json`. Для запуска без архива выберите `demo.json`. Для 100 заданий укажите `archive100.json` и выберите новый `OUT` в запускаемом файле.
-3. Проверьте `opencode --version`. На настроенной машине используется OpenCode CLI 2.5.1 из `D:\airi_pr\tools`. На другом ПК установите [официальный CLI](https://opencode.ai/docs/cli/commands/) и войдите через `opencode auth login opencode`. Ключ вводите только в интерфейсе входа. На D используется отдельный профиль. Если нужно войти в него вручную, в PowerShell сначала выполните блок ниже.
-4. Откройте пусковой файл в VS Code и нажмите **Run Python File**. Внешний провайдер получит задание, инструкции, геометрические измерения и историю ответов. У бесплатных моделей разная политика хранения данных. Не используйте конфиденциальную геометрию без разрешения.
-
-```powershell
-foreach ($key in @('CONFIG','CACHE','DATA','STATE')) {
-    Set-Item -Path ("Env:XDG_" + $key + "_HOME") -Value ("D:\airi_pr\tools\" + $key.ToLowerInvariant())
-}
-opencode models --standalone
-```
+2. Проверьте выборку в [data](../data/README.md). [run_deepseek.py](../run_deepseek.py) задаёт `MANIFEST` для обоих пусковых файлов. По умолчанию это `pilot4.json`. Для короткой проверки выберите `demo.json`. Для 100 заданий укажите `archive100.json` и выберите новый `OUT` в запускаемом файле.
+3. Для моделей OpenCode установите [официальный CLI](https://opencode.ai/docs/cli/commands/) и войдите через `opencode auth login opencode`. Проверьте `opencode --version`. Если CLI установлен в отдельном каталоге `node_modules`, укажите его родительскую папку в `CADGEN_TOOLS`. Для Python и Qwen OpenCode не требуется.
+4. Откройте пусковой файл в VS Code и нажмите **Run Python File**. Внешний провайдер получит задание, инструкции, геометрические измерения и историю ответов. Не отправляйте конфиденциальную геометрию без разрешения.
 
 ## Как сравнивать
 

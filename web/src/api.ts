@@ -123,7 +123,7 @@ export const label = (s: string) =>
     .replace("archive100", "Archive 100");
 export const taskName = (s: string) =>
   s
-    .replace(/^(extras|plain)\//, "")
+    .replace(/^(extras|plain|original)\//, "")
     .replace("part_processing", "Part Processing")
     .replace("asap/", "ASAP/")
     .replace("fusion360/", "Fusion 360/")

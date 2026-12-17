@@ -57,7 +57,8 @@ def start(env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["demo", "pilot4", "archive100"], default="demo")
+    presets = sorted(p.stem for p in (PROJECT / "data/manifests").glob("*.json"))
+    parser.add_argument("--suite", choices=presets, default="demo")
     parser.add_argument("--prompt", type=Path, default=PROJECT / "configs/prompts/qwen_short.txt")
     parser.add_argument("--no-hints", dest="prompt", action="store_const", const=None)
     parser.add_argument("--choices", type=int, default=2)
