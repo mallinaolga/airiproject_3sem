@@ -39,7 +39,7 @@ def check_manifest():
     tasks = loads(MANIFEST.read_text(encoding="utf-8"))["cases"]
     for task in tasks:
         if not (MANIFEST.parent / task["reference"]).is_file():
-            raise SystemExit("Импортируйте архив по data/README.md или выберите demo.json в MANIFEST.")
+            raise SystemExit("Не найден STL из манифеста. Проверьте комплект данных через python -m tools.verify_datasets.")
 
 
 def experiment(solver, folder, env, model=MODEL, log=None):

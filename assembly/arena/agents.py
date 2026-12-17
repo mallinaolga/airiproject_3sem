@@ -13,6 +13,7 @@ import run_qwen
 from assembly.harness.cloud import CF_MODEL, GROQ_MODEL, GROQ_SMALL, MODELS
 from assembly.harness.codex_cli import CODEX_MODEL, executable, login_status
 from assembly.harness.credentials import credentials
+from assembly.harness.solvers import TOOLS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -32,7 +33,7 @@ class Agent:
             return "configured" if credentials(provider) else "unconfigured"
         if self.cloud:
             installed = (
-                ROOT.parent / "tools/node_modules/@opencode/cli/bin/opencode.exe"
+                TOOLS / "node_modules/@opencode/cli/bin/opencode.exe"
             ).is_file() or shutil.which("opencode")
             return "external" if installed else "missing"
         if not self.model:

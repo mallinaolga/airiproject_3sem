@@ -15,7 +15,7 @@ from .dataset import write
 from .protocol import InvalidAnswer, decode
 
 
-TOOLS = Path(os.environ.get("CADGEN_TOOLS", "D:/airi_pr/tools"))
+TOOLS = Path(os.environ.get("CADGEN_TOOLS", Path(__file__).resolve().parents[3] / "tools"))
 DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 
 
